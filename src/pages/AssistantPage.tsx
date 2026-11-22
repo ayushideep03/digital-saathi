@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Keyboard, Loader2, RotateCcw, Send, Trash2, MessageCircleQuestion } from 'lucide-react';
+import { useLang } from '@/context/LanguageContext';
+import { usePreferences } from '@/context/PreferencesContext';
+import { useVoiceInput } from '@/hooks/useVoiceInput';
+import { useSpeaker } from '@/hooks/useSpeech';
+import { askAssistant, SensitiveDataError, type AssistantResult } from '@/services/ai/assistantClient';
+import { speechLocale } from '@/services/translation';
+import { MicButton } from '@/components/voice/MicButton';
+import { AnswerView, answerSpeechText } from '@/components/voice/AnswerView';
+import { Button } from '@/components/ui/button';
+import { Notice, PageHeader, Panel, inputClass } from '@/components/ui/misc';
+import { VoiceInteraction } from '@/components/illustrations/Scenes';
+import { cn, uid } from '@/lib/utils';
+import type { Lang } from '@/types/content';
+import type { RecognitionErrorCode } from '@/services/speech';
+
+interface Turn { id: string; question: string; answer?: AssistantResult; error?: 'sensitive' }
+const CHAT_KEY = 'ds.chat';
+
+function loadChat(): Turn[] {
+  try { return JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? '[]'); } catch { return []; }
+}
+
+export default function AssistantPage() {
+  const { m, lang } = useLang();
+  const { prefs } = usePreferences();
+  const { speak, stop, hasVoice } = useSpeaker();
+  const [params, setParams] = useSearchParams();
+  const [turns, setTurns] = useState<Turn[]>(loadChat);
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState('');
+  const [inputError, setInputError] = useState('');
+  // Hinglish speakers use the Hindi recogniser; it understands mixed speech best.
+  const [speakLang, setSpeakLang] = useState<'hi' | 'en'>(lang === 'en' ? 'en' : 'hi');
+  const endRef = useRef<HTMLLIElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(turns.slice(-20))); } catch { /* ignore */ } }, [turns]);
+
+  const ask = useCallback(async (q: string) => {
+    const question = q.trim();
+    if (!question) return;
+    if (question.length > 500) { setInputError(m.assistant.errors.tooLong); return; }
+    setInputError('');
+    stop();
+    const id = uid('t');
+    setTurns((t) => [...t, { id, question }]);
+    setBusy(true);
+    requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const history = turns.flatMap((t) => (t.answer && !t.answer.noMatch ? [
+      { role: 'user' as const, text: t.question },
+      { role: 'assistant' as const, text: [t.answer.intro, ...t.answer.steps].join('\n') },
+    ] : []));
+    try {
+      const answer = await askAssistant(question, lang, history);
+      setTurns((t) => t.map((x) => (x.id === id ? { ...x, answer } : x)));
+      if (prefs.autoRead && !answer.noMatch) speak(id, answerSpeechText(answer), answer.language);
+    } catch (err) {
+      if (err instanceof SensitiveDataError) setTurns((t) => t.map((x) => (x.id === id ? { ...x, question: '••••', error: 'sensitive' } : x)));
+    } finally {
+      setBusy(false);
+    }
+  }, [lang, m, prefs.autoRead, speak, stop, turns]);
+
+  const voice = useVoiceInput((heard) => ask(heard));
+
+  // Arrive from the home page with ?listen=1 or ?q=...
+  const handledParams = useRef(false);
+  useEffect(() => {
+    if (handledParams.current) return;
+    handledParams.current = true;
+    const q = params.get('q');
+    if (q) { ask(q); setParams({}, { replace: true }); }
+    else if (params.get('listen') === '1') { voice.start(speechLocale[speakLang as Lang]); setParams({}, { replace: true }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) { setInputError(m.common.required); inputRef.current?.focus(); return; }
+    ask(text);
+    setText('');
+  };
+
+  const errorText: Record<RecognitionErrorCode, string> = {
+    'not-supported': m.assistant.errors.notSupported,
+    'permission-denied': m.assistant.errors.permissionDenied,
+    'no-speech': m.assistant.errors.noSpeech,
+    network: m.assistant.errors.network,
+    'audio-capture': m.assistant.errors.audioCapture,
+    aborted: m.assistant.errors.generic,
+    generic: m.assistant.errors.generic,
+  };
+
+  return (
+    <div>
+      <PageHeader title={m.assistant.title} desc={m.assistant.desc} />
+
+      <Panel className="p-0 sm:p-0">
+        <div className="grid gap-6 p-5 sm:p-8 md:grid-cols-[1fr_1.1fr] md:items-center">
+          <div className="flex flex-col items-center gap-5">
+            <div role="radiogroup" aria-label={m.assistant.voiceLang} className="flex flex-wrap items-center justify-center gap-2">
+              <span className="w-full text-center text-base font-semibold text-muted">{m.assistant.voiceLang}</span>
+              {(['hi', 'en'] as const).map((l) => (
+                <button
+                  key={l}
+                  role="radio"
+                  aria-checked={speakLang === l}
+                  onClick={() => setSpeakLang(l)}
+                  disabled={voice.state === 'listening'}
+                  lang={l === 'hi' ? 'hi' : 'en'}
+                  className={cn('min-h-11 rounded-full border px-4 font-semibold', speakLang === l ? 'border-navy bg-navy text-white' : 'border-sand-300 bg-white text-navy')}
+                >
+                  {l === 'hi' ? 'हिन्दी / Hinglish' : 'English'}
+                </button>
+              ))}
+            </div>
+            <MicButton
+              state={voice.state}
+              onStart={() => { stop(); voice.start(speechLocale[speakLang as Lang]); }}
+              onStop={voice.stop}
+              label={m.assistant.tapToSpeak}
+              listeningLabel={m.assistant.listening}
+              disabled={busy}
+            />
+            {voice.interim && <p className="max-w-sm text-center text-[1.125rem] italic text-muted" aria-live="polite">“{voice.interim}”</p>}
+          </div>
+
+          <div className="space-y-4">
+            {voice.state === 'error' && voice.error && (
+              <Notice tone={voice.error === 'no-speech' ? 'info' : 'warning'} role="alert">
+                <p>{errorText[voice.error]}</p>
+                {voice.error !== 'not-supported' && voice.error !== 'permission-denied' && (
+                  <Button size="sm" variant="secondary" className="mt-3" onClick={() => voice.start(speechLocale[speakLang as Lang])}>
+                    <RotateCcw className="size-4" aria-hidden /> {m.common.retry}
+                  </Button>
+                )}
+              </Notice>
+            )}
+            {!hasVoice(lang) && <Notice tone="neutral">{m.assistant.noVoiceOutput}</Notice>}
+            <form onSubmit={onSubmit} className="space-y-3" noValidate>
+              <label htmlFor="ask-input" className="flex items-center gap-2 font-semibold text-navy">
+                <Keyboard className="size-5" aria-hidden /> {m.home.typeInstead}
+              </label>
+              <textarea
+                id="ask-input"
+                ref={inputRef}
+                rows={3}
+                maxLength={600}
+                value={text}
+                onChange={(e) => { setText(e.target.value); setInputError(''); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSubmit(e); } }}
+                placeholder={m.assistant.typePlaceholder}
+                aria-invalid={!!inputError}
+                aria-describedby={inputError ? 'ask-input-error' : undefined}
+                className={cn(inputClass, 'resize-none')}
+              />
+              {inputError && <p id="ask-input-error" role="alert" className="font-semibold text-danger">{inputError}</p>}
+              <Button type="submit" variant="primary" className="w-full sm:w-auto" disabled={busy}>
+                <Send className="size-5" aria-hidden /> {m.assistant.send}
+              </Button>
+            </form>
+          </div>
+        </div>
+        <p className="border-t border-line bg-ivory px-5 py-3 text-base text-muted sm:px-8">{m.assistant.disclaimer}</p>
+      </Panel>
+
+      {turns.length === 0 ? (
+        <section aria-labelledby="examples" className="mt-10 grid items-center gap-6 md:grid-cols-[1fr_220px]">
+          <div>
+            <h2 id="examples" className="mb-4 text-[1.375rem] font-bold">{m.assistant.examplesTitle}</h2>
+            <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+              {m.assistant.examples.map((ex) => (
+                <li key={ex}>
+                  <button onClick={() => ask(ex)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left font-semibold text-navy hover:bg-softblue">
+                    <MessageCircleQuestion className="size-5 shrink-0 text-teal" aria-hidden /> {ex}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <VoiceInteraction className="mx-auto hidden w-52 md:block" />
+        </section>
+      ) : (
+        <section aria-labelledby="history" className="mt-10">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="history" className="text-[1.375rem] font-bold">{m.assistant.historyTitle}</h2>
+            <Button variant="ghost" size="sm" onClick={() => { stop(); setTurns([]); }}>
+              <Trash2 className="size-4" aria-hidden /> {m.assistant.clear}
+            </Button>
+          </div>
+          <ol className="space-y-6">
+            {turns.map((t, i) => (
+              <li key={t.id} ref={i === turns.length - 1 ? endRef : undefined} className="space-y-3">
+                <div className="ml-auto max-w-[85%] rounded-lg rounded-br-sm bg-sand px-4 py-3">
+                  <p className="text-[0.875rem] font-bold text-muted">{m.assistant.you}</p>
+                  <p className="text-[1.125rem]">{t.question}</p>
+                </div>
+                <div className="max-w-[95%] rounded-lg rounded-bl-sm border border-line bg-white px-4 py-4 sm:px-6" aria-live="polite">
+                  <p className="mb-2 text-[0.875rem] font-bold text-teal">{m.assistant.saathi}</p>
+                  {t.error === 'sensitive' ? (
+                    <Notice tone="danger">{m.assistant.sensitiveWarning}</Notice>
+                  ) : t.answer ? (
+                    <AnswerView answer={t.answer} id={t.id} />
+                  ) : (
+                    <p className="flex items-center gap-2 font-semibold text-muted"><Loader2 className="size-5 animate-spin" aria-hidden /> {m.assistant.processing}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
