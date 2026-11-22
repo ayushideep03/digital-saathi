@@ -20,9 +20,9 @@ function getClient() {
 
 export const LANG_NAME = {
   en: 'simple English',
-  hi: 'simple Hindi written in Devanagari script',
+  hi: 'simple Hindi written in Devanagari script (not in Roman letters)',
   hinglish: 'natural Hinglish (Hindi written in Roman/English letters, as people type on WhatsApp)',
-  ur: 'simple everyday Urdu written in Urdu (Perso-Arabic) script',
+  ur: 'simple everyday Urdu written ONLY in Urdu (Perso-Arabic / Nastaliq) script — never in Roman/English letters',
   gbm: 'simple Garhwali (the language of Garhwal, Uttarakhand) written in Devanagari, using genuine Garhwali words and grammar (for example छ/च, नी, क्य, कनै, मेरु, मा, थैं), not Hindi',
 };
 

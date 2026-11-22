@@ -23,8 +23,23 @@ export function aiModel(): string | null {
   return p === 'gemini' ? geminiModel() : p === 'claude' ? CLAUDE_MODEL : null;
 }
 
-export function ask(question: string, lang: AssistantAnswer['language'], history: { role: 'user' | 'assistant'; text: string }[]) {
-  return aiProvider() === 'gemini' ? askGemini(question, lang, history) : askClaude(question, lang, history);
+/** Writing system each language must use. */
+const SCRIPT: Partial<Record<AssistantAnswer['language'], { re: RegExp; name: string }>> = {
+  ur: { re: /[\u0600-\u06FF]/, name: 'Urdu (Perso-Arabic)' },
+  hi: { re: /[\u0900-\u097F]/, name: 'Devanagari' },
+  gbm: { re: /[\u0900-\u097F]/, name: 'Devanagari' },
+};
+
+export async function ask(question: string, lang: AssistantAnswer['language'], history: { role: 'user' | 'assistant'; text: string }[]) {
+  const call = (q: string) => (aiProvider() === 'gemini' ? askGemini(q, lang, history) : askClaude(q, lang, history));
+  const answer = await call(question);
+  // Models occasionally answer Urdu/Hindi in Roman letters; retry once with a firm reminder.
+  const script = SCRIPT[lang];
+  if (script && !script.re.test(answer.intro + answer.steps.join(' '))) {
+    const retry = await call(`${question}\n\nIMPORTANT: write the entire answer in ${script.name} script, not in Roman/English letters.`);
+    if (script.re.test(retry.intro + retry.steps.join(' '))) return retry;
+  }
+  return answer;
 }
 
 export function explainMessage(message: string, lang: AssistantAnswer['language'], level: string, signals: string[]) {
