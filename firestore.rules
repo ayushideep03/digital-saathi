@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// Digital Saathi — role-based access control.
+// Roles live in users/{uid}.role and can only be changed by an admin.
+// Learners sign in anonymously; volunteers/admins use email + password.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'learner';
+    }
+    function isAdmin() { return role() == 'admin'; }
+    function isVolunteer() { return role() == 'volunteer'; }
+    function isStaff() { return isAdmin() || isVolunteer(); }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function isLang(v) { return v in ['en', 'hi', 'hinglish']; }
+
+    // ---- users ----
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      // A user can create their own profile, but only as a learner.
+      allow create: if isSelf(uid) && request.resource.data.role == 'learner' && request.resource.data.userId == uid;
+      // Users may update preferences; only admins may change roles.
+      allow update: if (isSelf(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'userId'])) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---- lessons (optional mirror of bundled content; read-only for everyone) ----
+    match /lessons/{lessonId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---- learning progress ----
+    match /learningProgress/{docId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isStaff());
+      // Learners can never mark their own practical assessment as demonstrated.
+      allow create: if signedIn() && (
+        (request.resource.data.userId == request.auth.uid && request.resource.data.practicalAssessmentStatus == 'not_assessed'
+          && docId == request.auth.uid + '_' + request.resource.data.lessonId)
+        || isStaff());
+      allow update: if signedIn() && (
+        (resource.data.userId == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['practicalAssessmentStatus', 'assessedBy', 'assessedAt', 'userId']))
+        || (isStaff() && onlyChanges(['practicalAssessmentStatus', 'assessedBy', 'assessedAt'])
+            && request.resource.data.assessedBy == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+
+    // ---- quiz results & learning sessions (append-only) ----
+    match /quizResults/{id} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.score is int && request.resource.data.total is int
+        && request.resource.data.score >= 0 && request.resource.data.score <= request.resource.data.total;
+      allow update, delete: if false;
+    }
+    match /learningSessions/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---- help requests ----
+    match /helpRequests/{requestId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.assignedVolunteerId == null
+        && request.resource.data.type in ['help', 'workshop']
+        && isLang(request.resource.data.preferredLanguage)
+        && request.resource.data.contactPreference in ['inPerson', 'phone', 'whatsapp']
+        && request.resource.data.description is string && request.resource.data.description.size() <= 500;
+      allow update: if isAdmin()
+        // A volunteer can take an unassigned request…
+        || (isVolunteer() && resource.data.assignedVolunteerId == null
+            && request.resource.data.assignedVolunteerId == request.auth.uid
+            && onlyChanges(['assignedVolunteerId', 'status', 'updatedAt']))
+        // …and update status/notes on requests assigned to them.
+        || (isVolunteer() && resource.data.assignedVolunteerId == request.auth.uid
+            && request.resource.data.assignedVolunteerId == request.auth.uid
+            && request.resource.data.status in ['assigned', 'in_progress', 'resolved']
+            && onlyChanges(['status', 'notes', 'updatedAt']));
+      allow delete: if isAdmin();
+
+      // Contact details: only stored with consent; visible only to the assigned
+      // volunteer and admins (never to other learners or unassigned volunteers).
+      match /private/{docId} {
+        allow create: if signedIn()
+          && get(/databases/$(database)/documents/helpRequests/$(requestId)).data.userId == request.auth.uid
+          && request.resource.data.keys().hasAll(['firstName', 'phone', 'consentAt']);
+        allow read: if isAdmin()
+          || (isVolunteer() && get(/databases/$(database)/documents/helpRequests/$(requestId)).data.assignedVolunteerId == request.auth.uid);
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/helpRequests/$(requestId)).data.userId == request.auth.uid);
+      }
+    }
+
+    // ---- volunteers & workshops ----
+    match /volunteers/{volunteerId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /workshops/{workshopId} {
+      allow read: if true;   // date and location of public sessions only
+      allow write: if isAdmin();
+    }
+
+    // ---- feedback ----
+    match /feedback/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 4
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500;
+      allow update, delete: if false;
+    }
+  }
+}
