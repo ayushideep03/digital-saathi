@@ -1,7 +1,7 @@
-import { WebSpeechRecognizer, WebSpeechSynth } from './webSpeech';
-import type { SpeechRecognizer, SpeechSynth } from './types';
+import { WebSpeechRecognizer } from './webSpeech';
+import type { SpeechRecognizer } from './types';
 
-/** Swap these for another implementation to change speech providers. */
+/** Swap this for another implementation to change the speech-to-text provider. */
 export const recognizer: SpeechRecognizer = new WebSpeechRecognizer();
-export const synth: SpeechSynth = new WebSpeechSynth();
+export { player } from './player';
 export type * from './types';

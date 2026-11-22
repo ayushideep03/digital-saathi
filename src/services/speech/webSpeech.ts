@@ -79,43 +79,98 @@ export class WebSpeechRecognizer implements SpeechRecognizer {
   abort() { this.rec?.abort(); this.rec = null; }
 }
 
+/** Wait (briefly) for the browser to load its voice list. */
+function loadVoices(timeoutMs = 1500): Promise<SpeechSynthesisVoice[]> {
+  const synth = window.speechSynthesis;
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => { synth.removeEventListener('voiceschanged', done); resolve(synth.getVoices()); };
+    synth.addEventListener('voiceschanged', done);
+    setTimeout(done, timeoutMs);
+  });
+}
+
+/**
+ * Browser text-to-speech with work-arounds for common Chrome/Android bugs:
+ * waits for voices to load, resumes a stuck engine, pauses briefly after
+ * cancel(), keeps utterances referenced (otherwise they can be garbage
+ * collected and go silent) and reports an error instead of failing silently.
+ */
 export class WebSpeechSynth implements SpeechSynth {
+  private alive: SpeechSynthesisUtterance[] = [];
+  private run = 0;
+
   get supported() { return typeof window !== 'undefined' && 'speechSynthesis' in window; }
 
-  private voiceFor(locale: string): SpeechSynthesisVoice | undefined {
-    if (!this.supported) return undefined;
-    const voices = window.speechSynthesis.getVoices();
-    const base = locale.split('-')[0];
-    return voices.find((v) => v.lang.replace('_', '-') === locale) ?? voices.find((v) => v.lang.toLowerCase().startsWith(base));
+  /** Finds a voice for any of the candidate locales, in order of preference. */
+  pickVoice(voices: SpeechSynthesisVoice[], locales: string[]): SpeechSynthesisVoice | undefined {
+    for (const loc of locales) {
+      const norm = (v: SpeechSynthesisVoice) => v.lang.replace('_', '-').toLowerCase();
+      const exact = voices.filter((v) => norm(v) === loc.toLowerCase());
+      const base = voices.filter((v) => norm(v).startsWith(loc.split('-')[0].toLowerCase() + '-') || norm(v) === loc.split('-')[0].toLowerCase());
+      const pool = exact.length ? exact : base;
+      // Prefer natural/online voices (e.g. "Google हिन्दी") over robotic local ones.
+      const best = pool.find((v) => /google|natural|online|neural/i.test(v.name)) ?? pool[0];
+      if (best) return best;
+    }
+    return undefined;
   }
 
   hasVoice(locale: string) {
     if (!this.supported) return false;
-    // Voices load asynchronously; if the list is empty we cannot know yet, so assume yes.
-    if (window.speechSynthesis.getVoices().length === 0) return true;
-    return !!this.voiceFor(locale);
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return true; // not loaded yet — assume yes
+    return !!this.pickVoice(voices, [locale]);
   }
 
-  speak(text: string, o: SpeakOptions) {
-    if (!this.supported) return;
+  speak(text: string, o: SpeakOptions & { fallbackLocales?: string[] }) {
+    if (!this.supported) { o.onError?.('not-supported'); return; }
     const synth = window.speechSynthesis;
+    const run = ++this.run;
     synth.cancel();
-    // Long text is split into sentences: some engines stop after ~15 seconds.
-    const parts = text.match(/[^.!?।\n]+[.!?।]?/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
-    const voice = this.voiceFor(o.locale);
-    parts.forEach((part, i) => {
-      const u = new SpeechSynthesisUtterance(part);
-      u.lang = o.locale;
-      if (voice) u.voice = voice;
-      u.rate = o.rate ?? 0.95;
-      if (i === 0) u.onstart = () => o.onStart?.();
-      if (i === parts.length - 1) {
-        u.onend = () => o.onEnd?.();
-        u.onerror = () => o.onEnd?.();
-      }
-      synth.speak(u);
+    this.alive = [];
+
+    void loadVoices().then((voices) => {
+      if (run !== this.run) return;
+      const locales = [o.locale, ...(o.fallbackLocales ?? [])];
+      const voice = this.pickVoice(voices, locales);
+      if (voices.length && !voice) { o.onError?.('no-voice'); return; }
+
+      // Short sentences: some engines stop after ~15 seconds of continuous speech.
+      const parts = (text.match(/[^.!?।۔\n]+[.!?।۔]?/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
+      let started = false;
+      parts.forEach((part, i) => {
+        const u = new SpeechSynthesisUtterance(part);
+        u.lang = voice?.lang ?? o.locale;
+        if (voice) u.voice = voice;
+        u.rate = o.rate ?? 0.95;
+        u.onstart = () => { if (!started && run === this.run) { started = true; o.onStart?.(); } };
+        u.onerror = (e) => {
+          if (run !== this.run || e.error === 'interrupted' || e.error === 'canceled') return;
+          this.run++;
+          synth.cancel();
+          o.onError?.('failed');
+        };
+        if (i === parts.length - 1) u.onend = () => { if (run === this.run) o.onEnd?.(); };
+        this.alive.push(u);
+      });
+      // Chrome needs a moment after cancel(), and a resume() if the engine got stuck paused.
+      setTimeout(() => {
+        if (run !== this.run) return;
+        synth.resume();
+        this.alive.forEach((u) => synth.speak(u));
+        // If nothing starts within 4 seconds, the engine is silent: report it.
+        setTimeout(() => {
+          if (run === this.run && !started && !synth.speaking) { this.run++; o.onError?.('failed'); }
+        }, 4000);
+      }, 80);
     });
   }
 
-  stop() { if (this.supported) window.speechSynthesis.cancel(); }
+  stop() {
+    this.run++;
+    this.alive = [];
+    if (this.supported) window.speechSynthesis.cancel();
+  }
 }

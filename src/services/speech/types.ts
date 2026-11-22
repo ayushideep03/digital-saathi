@@ -20,11 +20,14 @@ export interface SpeechRecognizer {
   abort(): void;
 }
 
+export type SpeakErrorCode = 'not-supported' | 'no-voice' | 'failed';
+
 export interface SpeakOptions {
   locale: string;
   rate?: number;
   onStart?: () => void;
   onEnd?: () => void;
+  onError?: (code: SpeakErrorCode) => void;
 }
 
 export interface SpeechSynth {
