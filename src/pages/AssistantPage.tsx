@@ -77,7 +77,7 @@ export default function AssistantPage() {
     handledParams.current = true;
     const q = params.get('q');
     if (q) { ask(q); setParams({}, { replace: true }); }
-    else if (params.get('listen') === '1') { voice.start(speechLocale[speakLang as Lang]); setParams({}, { replace: true }); }
+    else if (params.get('listen') === '1') { voice.start(speechLocale[speakLang as Lang], true); setParams({}, { replace: true }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

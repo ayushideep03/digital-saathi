@@ -23,6 +23,7 @@ export function ListenButton({ id, text, lang, label, size = 'sm', variant = 'se
       {myError && (
         <span role="alert" className="max-w-xs text-[0.9375rem] font-semibold text-danger">
           {myError === 'no-voice' ? m.common.noVoice : m.common.audioError}
+          {error?.why && <span className="mt-0.5 block text-[0.75rem] font-normal text-muted" dir="ltr">({error.why})</span>}
         </span>
       )}
     </span>

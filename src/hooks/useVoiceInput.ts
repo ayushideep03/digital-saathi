@@ -16,16 +16,20 @@ export function useVoiceInput(onFinal: (text: string) => void) {
 
   useEffect(() => () => recognizer.abort(), []);
 
-  const start = useCallback((locale: string) => {
+  /** `auto`: started without a tap. Phones may refuse that; then just wait for a tap instead of showing an error. */
+  const start = useCallback((locale: string, auto = false) => {
     setError(null);
     setInterim('');
     if (!recognizer.supported) { setError('not-supported'); setState('error'); return; }
     setState('starting');
     recognizer.start(locale, {
       onStart: () => setState('listening'),
-      onInterim: (t) => setInterim(t),
+      onInterim: (t) => { setInterim(t); setState((s) => (s === 'starting' ? 'listening' : s)); },
       onResult: (t) => { setInterim(''); setState('idle'); cb.current(t); },
-      onError: (code) => { setError(code); setState('error'); },
+      onError: (code) => {
+        if (auto && (code === 'permission-denied' || code === 'generic' || code === 'aborted')) { setState('idle'); return; }
+        setError(code); setState('error');
+      },
       onEnd: () => setState((s) => (s === 'error' ? s : 'idle')),
     });
   }, []);

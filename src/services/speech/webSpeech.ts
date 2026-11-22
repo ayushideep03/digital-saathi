@@ -32,6 +32,8 @@ function mapError(e: string): RecognitionErrorCode {
 
 export class WebSpeechRecognizer implements SpeechRecognizer {
   private rec: SRInstance | null = null;
+  /** Sessions cancelled by the user: whatever they heard is thrown away. */
+  private cancelled = new WeakSet<SRInstance>();
   get supported() { return !!getCtor(); }
 
   start(locale: string, h: RecognitionHandlers) {
@@ -43,27 +45,38 @@ export class WebSpeechRecognizer implements SpeechRecognizer {
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
-    let finalText = '';
+    // Full transcript so far. iPhone Safari often never marks results as final
+    // and may not stop by itself, so we keep the latest text, stop after a
+    // short pause in speech, and use whatever was heard when it ends.
+    let heard = '';
     let failed = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const cap = setTimeout(() => { try { rec.stop(); } catch { /* ignore */ } }, 20_000);
+    const clear = () => { clearTimeout(silence); clearTimeout(cap); };
     rec.onstart = () => h.onStart?.();
     rec.onresult = (e) => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript;
-        else interim += r[0].transcript;
-      }
-      if (interim) h.onInterim?.(finalText + interim);
+      let text = '';
+      for (let i = 0; i < e.results.length; i++) text += e.results[i][0]?.transcript ?? '';
+      text = text.replace(/\s+/g, ' ').trim();
+      if (text) { heard = text; h.onInterim?.(text); }
+      clearTimeout(silence);
+      const allFinal = e.results.length > 0 && e.results[e.results.length - 1].isFinal;
+      // Stop after ~1.6 s of silence (or at once if the browser says it's final).
+      silence = setTimeout(() => { try { rec.stop(); } catch { /* ignore */ } }, allFinal ? 0 : 1600);
     };
     rec.onerror = (e) => {
-      failed = true;
       const code = mapError(e.error);
+      // "no-speech"/"aborted" after we already heard words is not a failure.
+      if (heard && (code === 'no-speech' || code === 'aborted' || code === 'generic')) return;
+      failed = true;
+      clear();
       if (code !== 'aborted') h.onError(code);
     };
     rec.onend = () => {
-      this.rec = null;
-      if (!failed) {
-        if (finalText.trim()) h.onResult(finalText.trim());
+      clear();
+      if (this.rec === rec) this.rec = null;
+      if (!failed && !this.cancelled.has(rec)) {
+        if (heard) h.onResult(heard);
         else h.onError('no-speech');
       }
       h.onEnd?.();
@@ -72,11 +85,15 @@ export class WebSpeechRecognizer implements SpeechRecognizer {
     try {
       rec.start();
     } catch {
+      clear();
       h.onError('generic');
     }
   }
   stop() { this.rec?.stop(); }
-  abort() { this.rec?.abort(); this.rec = null; }
+  abort() {
+    if (this.rec) { this.cancelled.add(this.rec); this.rec.abort(); }
+    this.rec = null;
+  }
 }
 
 /** Wait (briefly) for the browser to load its voice list. */
@@ -143,10 +160,11 @@ export class WebSpeechSynth implements SpeechSynth {
     if (!this.supported) { o.onError?.('not-supported'); return; }
     const synth = window.speechSynthesis;
     const run = ++this.run;
+    const wasBusy = synth.speaking || synth.pending;
     synth.cancel();
     this.alive = [];
 
-    void loadVoices().then((voices) => {
+    const go = (voices: SpeechSynthesisVoice[]) => {
       if (run !== this.run) return;
       const locales = [o.locale, ...(o.fallbackLocales ?? [])];
       const voice = this.pickVoice(voices, locales);
@@ -170,17 +188,25 @@ export class WebSpeechSynth implements SpeechSynth {
         if (i === parts.length - 1) u.onend = () => { if (run === this.run) o.onEnd?.(); };
         this.alive.push(u);
       });
-      // Chrome needs a moment after cancel(), and a resume() if the engine got stuck paused.
-      setTimeout(() => {
+      const speakAll = () => {
         if (run !== this.run) return;
         synth.resume();
         this.alive.forEach((u) => synth.speak(u));
-        // If nothing starts within 4 seconds, the engine is silent: report it.
+        // If nothing starts within 5 seconds, the engine is silent: report it.
         setTimeout(() => {
-          if (run === this.run && !started && !synth.speaking) { this.run++; o.onError?.('failed'); }
-        }, 4000);
-      }, 80);
-    });
+          if (run !== this.run || started) return;
+          if (synth.speaking) { started = true; o.onStart?.(); return; } // some phones skip onstart
+          this.run++;
+          o.onError?.('failed');
+        }, 5000);
+      };
+      // Chrome needs a moment after cancelling speech in progress. Otherwise speak
+      // at once — on iPhone that keeps it inside the tap, which it requires.
+      if (wasBusy) setTimeout(speakAll, 80); else speakAll();
+    };
+
+    const now = synth.getVoices();
+    if (now.length) go(now); else void loadVoices().then(go);
   }
 
   stop() {
