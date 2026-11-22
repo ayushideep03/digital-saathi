@@ -20,7 +20,10 @@ interface Turn { id: string; question: string; answer?: AssistantResult; error?:
 const CHAT_KEY = 'ds.chat';
 
 function loadChat(): Turn[] {
-  try { return JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? '[]'); } catch { return []; }
+  try {
+    // Drop questions whose answer never arrived (the page was left mid-answer).
+    return (JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? '[]') as Turn[]).filter((t) => t.answer || t.error);
+  } catch { return []; }
 }
 
 export default function AssistantPage() {
@@ -152,7 +155,7 @@ export default function AssistantPage() {
                 maxLength={600}
                 value={text}
                 onChange={(e) => { setText(e.target.value); setInputError(''); }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSubmit(e); } }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) onSubmit(e); } }}
                 placeholder={m.assistant.typePlaceholder}
                 aria-invalid={!!inputError}
                 aria-describedby={inputError ? 'ask-input-error' : undefined}

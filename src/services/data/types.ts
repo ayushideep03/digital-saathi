@@ -11,6 +11,8 @@ export interface UserProfile {
   displayName?: string;
 }
 
+export type ProgressPatch = Partial<Pick<LessonProgress, 'completionStatus' | 'quizScore' | 'practiced' | 'completedAt'>>;
+
 export type CompletionStatus = 'not_started' | 'in_progress' | 'completed';
 export type AssessmentStatus = 'not_assessed' | 'demonstrated';
 
@@ -93,6 +95,26 @@ export interface Feedback {
   createdAt: string;
 }
 
+/** Personalised learning path built from the baseline check-up. */
+export interface LearningPlan {
+  createdAt: string;
+  /** Answers: self-rating ('yes' | 'help' | 'no') or chosen option index for knowledge questions. */
+  answers: Record<string, string | number>;
+  goals: ModuleId[];
+  /** 0–100 score from the check-up (used as the "before" score). */
+  baselineScore: number;
+  /** Ordered lessons for this learner. */
+  lessonIds: string[];
+  /** Short reason per lesson (written by the AI, or a reason code from the rules). */
+  reasons: Record<string, string>;
+  /** Encouraging summary in the learner's language. */
+  message: string;
+  source: 'ai' | 'rules';
+  lang: Lang;
+  /** Every check-up taken, oldest first, to show improvement over time. */
+  history: { score: number; date: string }[];
+}
+
 export interface AdminStats {
   learners: number;
   volunteers: number;
@@ -122,7 +144,12 @@ export interface DataStore {
   subscribe(cb: () => void): () => void;
 
   getProgress(userId: string): Promise<LessonProgress[]>;
-  saveProgress(p: LessonProgress): Promise<void>;
+  /**
+   * Merge a change into a lesson's progress (creates the record if needed).
+   * Only the given fields are written, so quick successive updates never undo each other.
+   * Learners can never set the practical assessment fields.
+   */
+  updateProgress(userId: string, lessonId: string, patch: ProgressPatch): Promise<void>;
   addQuizResult(r: Omit<QuizResult, 'resultId'>): Promise<void>;
   getQuizResults(userId: string): Promise<QuizResult[]>;
   logSession(userId: string, lessonId: string): Promise<void>;
@@ -139,6 +166,9 @@ export interface DataStore {
   addFeedback(f: Omit<Feedback, 'feedbackId' | 'createdAt'>): Promise<void>;
 
   getAdminStats(opts: { sinceDays: number | null; category: string | 'all' }): Promise<AdminStats>;
+  getLearningPlan(userId: string): Promise<LearningPlan | null>;
+  saveLearningPlan(userId: string, plan: LearningPlan): Promise<void>;
+
   /** Demo only. */
   reset?(): Promise<void>;
 }

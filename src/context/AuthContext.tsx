@@ -52,7 +52,9 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
       const { auth, db } = getFirebase();
       unsub = authMod.onAuthStateChanged(auth, async (user) => {
         if (!user) {
-          try { await authMod.signInAnonymously(auth); } catch { setState((s) => ({ ...s, ready: true })); }
+          // Signed out: drop any staff role immediately, then continue as an anonymous learner.
+          setState({ ready: false, userId: null, role: 'learner', displayName: null });
+          try { await authMod.signInAnonymously(auth); } catch { setState({ ready: true, userId: null, role: 'learner', displayName: null }); }
           return;
         }
         const ref = fs.doc(db, 'users', user.uid);

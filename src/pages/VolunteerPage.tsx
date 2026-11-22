@@ -3,6 +3,7 @@ import { BadgeCheck, Phone, MessageCircle, Users, UserPlus, PlayCircle, CheckCir
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
+import { useAction } from '@/hooks/useAction';
 import { store } from '@/services/data';
 import type { HelpRequest, RequestContact } from '@/services/data/types';
 import { SKILLS, lessonForSkill } from '@/content';
@@ -21,11 +22,12 @@ function AssessmentForm({ request }: { request: HelpRequest }) {
   const [skill, setSkill] = useState<SkillId | ''>('');
   const [observed, setObserved] = useState(false);
   const [saved, setSaved] = useState(false);
+  const action = useAction();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const lesson = skill ? lessonForSkill(skill) : undefined;
-    if (!lesson || !observed || !userId) return;
-    await store.recordAssessment(request.userId, lesson.id, userId);
+    if (!lesson || !observed || !userId || action.busy) return;
+    if (!(await action.run(() => store.recordAssessment(request.userId, lesson.id, userId)))) return;
     setSaved(true);
     setSkill('');
     setObserved(false);
@@ -45,6 +47,7 @@ function AssessmentForm({ request }: { request: HelpRequest }) {
       </label>
       <Button type="submit" size="sm" variant="teal" disabled={!skill || !observed}><BadgeCheck className="size-4" aria-hidden /> {m.volunteer.saveAssessment}</Button>
       {saved && <p role="status" className="font-semibold text-success">{m.volunteer.assessmentSaved}</p>}
+      {action.failed && <p role="alert" className="font-semibold text-danger">{m.common.errorGeneric}</p>}
     </form>
   );
 }
@@ -54,6 +57,7 @@ function RequestItem({ r, myId, isAdmin }: { r: HelpRequest; myId: string; isAdm
   const [notes, setNotes] = useState(r.notes);
   const [saved, setSaved] = useState(false);
   const [contact, setContact] = useState<RequestContact | null | 'hidden'>('hidden');
+  const action = useAction();
   const mine = r.assignedVolunteerId === myId;
 
   // Contact details are fetched only for requests assigned to this volunteer (or admins).
@@ -90,13 +94,13 @@ function RequestItem({ r, myId, isAdmin }: { r: HelpRequest; myId: string; isAdm
 
       <div className="mt-4 flex flex-wrap gap-2">
         {r.status === 'pending' && !r.assignedVolunteerId && (
-          <Button size="sm" onClick={() => store.updateRequest(r.requestId, { assignedVolunteerId: myId, status: 'assigned' })}><UserPlus className="size-4" aria-hidden /> {m.volunteer.assignToMe}</Button>
+          <Button size="sm" disabled={action.busy} onClick={() => action.run(() => store.updateRequest(r.requestId, { assignedVolunteerId: myId, status: 'assigned' }))}><UserPlus className="size-4" aria-hidden /> {m.volunteer.assignToMe}</Button>
         )}
         {(mine || isAdmin) && r.status === 'assigned' && (
-          <Button size="sm" variant="secondary" onClick={() => store.updateRequest(r.requestId, { status: 'in_progress' })}><PlayCircle className="size-4" aria-hidden /> {m.volunteer.startWork}</Button>
+          <Button size="sm" variant="secondary" disabled={action.busy} onClick={() => action.run(() => store.updateRequest(r.requestId, { status: 'in_progress' }))}><PlayCircle className="size-4" aria-hidden /> {m.volunteer.startWork}</Button>
         )}
         {(mine || isAdmin) && (r.status === 'assigned' || r.status === 'in_progress') && (
-          <Button size="sm" variant="teal" onClick={() => store.updateRequest(r.requestId, { status: 'resolved', notes })}><CheckCircle2 className="size-4" aria-hidden /> {m.volunteer.resolve}</Button>
+          <Button size="sm" variant="teal" disabled={action.busy} onClick={() => action.run(() => store.updateRequest(r.requestId, { status: 'resolved', notes }))}><CheckCircle2 className="size-4" aria-hidden /> {m.volunteer.resolve}</Button>
         )}
       </div>
 
@@ -105,11 +109,12 @@ function RequestItem({ r, myId, isAdmin }: { r: HelpRequest; myId: string; isAdm
           <label htmlFor={`notes-${r.requestId}`} className="mb-1 block font-semibold text-navy">{m.volunteer.notes}</label>
           <textarea id={`notes-${r.requestId}`} rows={2} maxLength={1000} value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} placeholder={m.volunteer.notesPlaceholder} className={inputClass} />
           <div className="mt-2 flex items-center gap-3">
-            <Button size="sm" variant="secondary" onClick={async () => { await store.updateRequest(r.requestId, { notes }); setSaved(true); }}>{m.volunteer.saveNotes}</Button>
+            <Button size="sm" variant="secondary" disabled={action.busy} onClick={async () => { if (await action.run(() => store.updateRequest(r.requestId, { notes }))) setSaved(true); }}>{m.volunteer.saveNotes}</Button>
             {saved && <span role="status" className="font-semibold text-success">{m.volunteer.saved}</span>}
           </div>
         </div>
       )}
+      {action.failed && <Notice tone="danger" role="alert" className="mt-3">{m.common.errorGeneric}</Notice>}
       {mine && r.type === 'help' && r.status !== 'pending' && <AssessmentForm request={r} />}
     </li>
   );

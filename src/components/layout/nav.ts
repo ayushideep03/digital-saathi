@@ -1,4 +1,4 @@
-import { BookOpen, HandHeart, Home, Mic, ShieldCheck, TrendingUp, Settings, ClipboardList, LayoutDashboard, Compass, Lock, type LucideIcon } from 'lucide-react';
+import { BookOpen, HandHeart, Home, Mic, ShieldCheck, TrendingUp, Settings, ClipboardList, LayoutDashboard, Compass, Lock, Route, Hand, type LucideIcon } from 'lucide-react';
 import type { Messages } from '@/locales/en';
 import type { Role } from '@/services/data/types';
 
@@ -14,6 +14,8 @@ export const PRIMARY_NAV: NavItem[] = [
 
 export function secondaryNav(role: Role): NavItem[] {
   const items: NavItem[] = [
+    { to: '/path', label: (m) => m.path.navLabel, icon: Route },
+    { to: '/practice', label: (m) => m.practice.title, icon: Hand },
     { to: '/progress', label: (m) => m.nav.progress, icon: TrendingUp },
     { to: '/settings', label: (m) => m.nav.settings, icon: Settings },
   ];

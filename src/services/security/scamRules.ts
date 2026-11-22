@@ -126,8 +126,13 @@ const RULES: Rule[] = [
   },
 ];
 
-/** Phrases that show a genuine OTP delivery ("do not share it"). */
-const OTP_SAFE_NEGATION = /\b(do not|don'?t|never)\b[^.\n]{0,20}\b(share|disclose)\b|(शेयर न करें|किसी को न बताएं)|\b(share|bata)\b[^.\n]{0,10}\b(mat|na) (karein|karen|kijiye)\b/i;
+/** Negation inside, or right before, a matched phrase ("do not share your OTP"). */
+const NEGATION = /\b(do not|don'?t|never|not to|mat|na)\b|न करें|ना करें|मत|نہ کریں|مت/i;
+function isNegated(text: string, match: string): boolean {
+  const at = text.indexOf(match);
+  const before = at > 0 ? text.slice(Math.max(0, at - 20), at) : '';
+  return NEGATION.test(match) || NEGATION.test(before);
+}
 
 const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'cutt.ly', 'is.gd', 'rb.gy', 'shorturl.at', 'goo.gl', 'ow.ly', 't.ly', 'tiny.cc', 'rebrand.ly', 'shorte.st', 'v.gd', 'bitly.ws', 'u.to'];
 const ODD_TLDS = ['xyz', 'top', 'click', 'online', 'site', 'live', 'buzz', 'icu', 'cyou', 'shop', 'rest', 'vip', 'work', 'support', 'link', 'loan', 'win', 'bid', 'zip', 'mov', 'cfd', 'sbs', 'info'];
@@ -137,6 +142,12 @@ const OFFICIAL_HOSTS = [
   'paytm.com', 'phonepe.com', 'pay.google.com', 'npci.org.in', 'rbi.org.in', 'irctc.co.in', 'amazon.in', 'amazon.com',
   'flipkart.com', 'jio.com', 'airtel.in', 'bsnl.co.in', 'indiapost.gov.in',
 ];
+
+const KNOWN_TLDS = new Set([
+  'com', 'in', 'net', 'org', 'co', 'io', 'me', 'ly', 'gl', 'gd', 'to', 'cc', 'ws', 'us', 'uk', 'info', 'biz', 'app', 'dev',
+  'xyz', 'top', 'click', 'online', 'site', 'live', 'buzz', 'icu', 'cyou', 'shop', 'rest', 'vip', 'work', 'support', 'link',
+  'loan', 'win', 'bid', 'zip', 'mov', 'cfd', 'sbs', 'tk', 'ml', 'ga', 'cf', 'gq', 'ru', 'cn', 'pk', 'bd', 'gov', 'nic', 'bank', 'sbi', 'at', 'gy',
+]);
 
 const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<>"']+|(?:[a-z0-9-]+\.)+[a-z]{2,24}(?:\/[^\s<>"']*)?)/gi;
 
@@ -156,8 +167,12 @@ export function extractLinks(text: string): LinkInfo[] {
   const out: LinkInfo[] = [];
   for (const m of text.matchAll(URL_RE)) {
     const raw = m[0].replace(/[.,;:!)]+$/, '');
-    // Ignore things like "Rs.500" or "a.m." that are not addresses.
-    if (!/^(https?:\/\/|www\.)/i.test(raw) && !/\.[a-z]{2,24}(\/|$)/i.test(raw)) continue;
+    // Bare words joined by a dot ("customer.Your", "Rs.500") are not addresses:
+    // without http/www, require a known top-level domain and no capital after the dot.
+    if (!/^(https?:\/\/|www\.)/i.test(raw)) {
+      const tld = hostOf(raw).split('.').pop() ?? '';
+      if (!KNOWN_TLDS.has(tld) || /\.[A-Z]/.test(raw)) continue;
+    }
     if (/^\d+(\.\d+)+$/.test(raw)) continue;
     const host = hostOf(raw);
     if (!host || seen.has(host + raw)) continue;
@@ -191,7 +206,9 @@ export function analyzeMessage(input: string): AnalysisResult {
       if (m) matches.push(m[0].trim().slice(0, 60));
     }
     if (!matches.length) continue;
-    if (rule.id === 'otp' && OTP_SAFE_NEGATION.test(text) && !/\b(call|caller|executive|officer|agent)\b/i.test(text)) continue;
+    // A genuine OTP SMS says "do not share it". Only ignore the OTP/PIN signal when
+    // every match is itself negated, so "Send the OTP... do not share with others" still counts.
+    if ((rule.id === 'otp' || rule.id === 'pin') && matches.every((m) => isNegated(text, m))) continue;
     signals.push({ id: rule.id, matches: [...new Set(matches)] });
   }
 
@@ -266,7 +283,7 @@ export function detectLanguage(text: string): 'hi' | 'hinglish' | 'en' | 'ur' | 
 /** True if a question appears to include an actual secret (OTP / PIN / card / Aadhaar). */
 export function containsSensitiveData(text: string): boolean {
   const t = text.toLowerCase();
-  const mentionsSecret = /(otp|pin|password|passcode|cvv|mpin|ओटीपी|पिन|पासवर्ड)/i.test(t);
+  const mentionsSecret = /\b(otp|pin|password|passcode|cvv|mpin)\b|ओटीपी|पिन|पासवर्ड|او ٹی پی|پن کوڈ|پاس ورڈ/i.test(t);
   if (mentionsSecret && /\b\d{4,8}\b/.test(t)) return true;
   if (/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/.test(t)) return true; // card number
   if (/\b\d{4}\s?\d{4}\s?\d{4}\b/.test(t)) return true; // Aadhaar-like 12 digits

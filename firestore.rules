@@ -37,7 +37,8 @@ service cloud.firestore {
 
     // ---- learning progress ----
     match /learningProgress/{docId} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isStaff());
+      // The id check lets a learner read their own record even before it exists.
+      allow read: if signedIn() && (docId.matches(request.auth.uid + '_.*') || (resource != null && resource.data.userId == request.auth.uid) || isStaff());
       // Learners can never mark their own practical assessment as demonstrated.
       allow create: if signedIn() && (
         (request.resource.data.userId == request.auth.uid && request.resource.data.practicalAssessmentStatus == 'not_assessed'
@@ -91,8 +92,9 @@ service cloud.firestore {
       // Contact details: only stored with consent; visible only to the assigned
       // volunteer and admins (never to other learners or unassigned volunteers).
       match /private/{docId} {
+        // getAfter: the parent request is created in the same batch.
         allow create: if signedIn()
-          && get(/databases/$(database)/documents/helpRequests/$(requestId)).data.userId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/helpRequests/$(requestId)).data.userId == request.auth.uid
           && request.resource.data.keys().hasAll(['firstName', 'phone', 'consentAt']);
         allow read: if isAdmin()
           || (isVolunteer() && get(/databases/$(database)/documents/helpRequests/$(requestId)).data.assignedVolunteerId == request.auth.uid);

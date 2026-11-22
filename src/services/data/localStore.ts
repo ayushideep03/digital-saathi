@@ -7,11 +7,12 @@ import { allLessons } from '@/content';
 import type { Lang } from '@/types/content';
 import { computeStats } from './stats';
 import type {
-  DataStore, Feedback, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestCategory, RequestContact,
+  DataStore, Feedback, ProgressPatch, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestCategory, RequestContact,
   RequestStatus, Volunteer, Workshop, ComfortLevel, ContactPreference,
 } from './types';
 
-const KEY = 'ds.demo.v1';
+// v2: learners start with empty progress (older stored demo data is replaced).
+const KEY = 'ds.demo.v2';
 
 interface DemoDB {
   learnerIds: string[];
@@ -23,6 +24,7 @@ interface DemoDB {
   volunteers: Volunteer[];
   workshops: Workshop[];
   feedback: Feedback[];
+  plans?: Record<string, LearningPlan>;
 }
 
 export const DEMO_LEARNER_ID = 'demo-learner';
@@ -78,21 +80,7 @@ function seed(): DemoDB {
     }
   }
 
-  // The demo learner has started a few lessons so "Continue learning" has content.
-  const mine: [string, LessonProgress['completionStatus'], number | null, number][] = [
-    ['m1-home-screen', 'completed', 100, 12], ['m1-calls', 'completed', 50, 10], ['m1-save-contacts', 'completed', 100, 6],
-    ['m2-messages', 'completed', 100, 3], ['m2-share-photos', 'in_progress', null, 1], ['m5-otp-pin', 'in_progress', null, 0],
-  ];
-  for (const [lessonId, status, score, ago] of mine) {
-    progress.push({
-      userId: DEMO_LEARNER_ID, lessonId, completionStatus: status, quizScore: score, practiced: status === 'completed',
-      practicalAssessmentStatus: lessonId === 'm1-save-contacts' ? 'demonstrated' : 'not_assessed',
-      assessedBy: lessonId === 'm1-save-contacts' ? 'vol-priya' : undefined,
-      completedAt: status === 'completed' ? daysAgo(ago) : undefined, updatedAt: daysAgo(ago),
-    });
-    sessions.push({ userId: DEMO_LEARNER_ID, lessonId, createdAt: daysAgo(ago) });
-    if (score != null) quizResults.push({ resultId: uid('q'), userId: DEMO_LEARNER_ID, lessonId, score: score === 100 ? 2 : 1, total: 2, createdAt: daysAgo(ago) });
-  }
+  // The learner using this device starts with no progress: everything they see is their own.
 
   const cats: RequestCategory[] = ['smartphone', 'whatsapp', 'payments', 'government', 'safety', 'everyday', 'other'];
   const statuses: RequestStatus[] = ['pending', 'pending', 'assigned', 'in_progress', 'resolved', 'resolved', 'resolved'];
@@ -129,12 +117,6 @@ function seed(): DemoDB {
       contacts[requestId] = { firstName: `${pick(names)} (fictional)`, phone: `9000000${String(100 + i).padStart(3, '0')}`, consentAt: daysAgo(ago) };
     }
   }
-  // One request from the demo learner so "My requests" is not empty.
-  requests.push({
-    requestId: 'req-demo-1', userId: DEMO_LEARNER_ID, type: 'help', category: 'whatsapp', description: 'Want to learn video calling my grandson.',
-    level: 'new', preferredLanguage: 'hi', contactPreference: 'inPerson', status: 'assigned', assignedVolunteerId: DEMO_VOLUNTEER_ID,
-    notes: '', createdAt: daysAgo(2), updatedAt: daysAgo(1),
-  });
   requests.push({
     requestId: 'req-workshop-1', userId: 'learner-007', type: 'workshop', category: 'safety', description: 'Session on UPI and phone call scams for our senior citizens’ group.',
     level: 'some', preferredLanguage: 'hi', contactPreference: 'phone', status: 'pending', assignedVolunteerId: null, notes: '',
@@ -163,6 +145,7 @@ export class LocalStore implements DataStore {
   private listeners = new Set<() => void>();
 
   constructor() {
+    try { localStorage.removeItem('ds.demo.v1'); } catch { /* storage unavailable */ }
     this.db = readStore<DemoDB | null>(KEY, null) ?? seed();
     this.persist(false);
   }
@@ -179,17 +162,14 @@ export class LocalStore implements DataStore {
 
   async getProgress(userId: string) { return this.db.progress.filter((p) => p.userId === userId); }
 
-  async saveProgress(p: LessonProgress) {
-    const i = this.db.progress.findIndex((x) => x.userId === p.userId && x.lessonId === p.lessonId);
-    // Learners cannot set the assessment themselves; keep the existing value.
-    const existing = i >= 0 ? this.db.progress[i] : undefined;
-    const next: LessonProgress = {
-      ...p,
-      practicalAssessmentStatus: existing?.practicalAssessmentStatus ?? 'not_assessed',
-      assessedBy: existing?.assessedBy,
-      assessedAt: existing?.assessedAt,
-    };
-    if (i >= 0) this.db.progress[i] = next; else this.db.progress.push(next);
+  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch) {
+    const updatedAt = new Date().toISOString();
+    const existing = this.db.progress.find((x) => x.userId === userId && x.lessonId === lessonId);
+    if (existing) Object.assign(existing, patch, { updatedAt });
+    else this.db.progress.push({
+      userId, lessonId, completionStatus: 'in_progress', quizScore: null, practiced: false,
+      practicalAssessmentStatus: 'not_assessed', ...patch, updatedAt,
+    });
     this.persist();
   }
 
@@ -233,6 +213,13 @@ export class LocalStore implements DataStore {
 
   async getAdminStats(opts: { sinceDays: number | null; category: string }) {
     return computeStats({ ...this.db, feedback: this.db.feedback }, opts);
+  }
+
+  async getLearningPlan(userId: string) { return this.db.plans?.[userId] ?? null; }
+  async saveLearningPlan(userId: string, plan: LearningPlan) {
+    this.db.plans = { ...(this.db.plans ?? {}), [userId]: plan };
+    if (!this.db.learnerIds.includes(userId)) this.db.learnerIds.push(userId);
+    this.persist();
   }
 
   async reset() { this.db = seed(); this.persist(); }

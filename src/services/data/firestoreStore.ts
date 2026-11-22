@@ -8,7 +8,7 @@ import {
 import { getFirebase } from '@/services/firebase/client';
 import { computeStats } from './stats';
 import type {
-  DataStore, Feedback, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestContact, Volunteer, Workshop,
+  DataStore, Feedback, ProgressPatch, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestContact, Volunteer, Workshop,
 } from './types';
 
 const now = () => new Date().toISOString();
@@ -26,15 +26,17 @@ export class FirestoreStore implements DataStore {
     return snap.docs.map((d) => d.data() as LessonProgress);
   }
 
-  async saveProgress(p: LessonProgress) {
-    const ref = doc(this.db, 'learningProgress', `${p.userId}_${p.lessonId}`);
+  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch) {
+    const ref = doc(this.db, 'learningProgress', `${userId}_${lessonId}`);
+    const updatedAt = now();
+    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     const existing = await getDoc(ref);
-    // Assessment fields are never written by the learner (rules enforce this too).
-    const { practicalAssessmentStatus: _a, assessedBy: _b, assessedAt: _c, ...rest } = p;
-    void _a; void _b; void _c;
-    const clean = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
-    if (existing.exists()) await updateDoc(ref, clean);
-    else await setDoc(ref, { ...clean, practicalAssessmentStatus: 'not_assessed' });
+    // Only the changed fields are written; assessment fields are never written by the learner.
+    if (existing.exists()) await updateDoc(ref, { ...clean, updatedAt });
+    else await setDoc(ref, {
+      userId, lessonId, completionStatus: 'in_progress', quizScore: null, practiced: false,
+      practicalAssessmentStatus: 'not_assessed', ...clean, updatedAt,
+    });
     this.changed();
   }
 
@@ -121,6 +123,17 @@ export class FirestoreStore implements DataStore {
     await addDoc(collection(this.db, 'feedback'), { ...f, createdAt: now() });
   }
 
+  /** The plan lives on the learner's own user document (rules allow them to update it). */
+  async getLearningPlan(userId: string) {
+    const snap = await getDoc(doc(this.db, 'users', userId));
+    return (snap.exists() ? (snap.data().learningPlan as LearningPlan | undefined) : undefined) ?? null;
+  }
+
+  async saveLearningPlan(userId: string, plan: LearningPlan) {
+    await setDoc(doc(this.db, 'users', userId), { learningPlan: plan }, { merge: true });
+    this.changed();
+  }
+
   /** Admin only. Computed client-side; for large programmes move this to a scheduled Cloud Function. */
   async getAdminStats(opts: { sinceDays: number | null; category: string }) {
     const [users, volunteers, sessions, progress, requests, workshops] = await Promise.all([
@@ -134,7 +147,7 @@ export class FirestoreStore implements DataStore {
     return computeStats({
       learnerIds: users.docs.map((d) => d.id),
       volunteers,
-      sessions: sessions.docs.map((d) => d.data() as { userId: string; createdAt: string }),
+      sessions: sessions.docs.map((d) => d.data() as { userId: string; createdAt: string; lessonId?: string }),
       progress: progress.docs.map((d) => d.data() as LessonProgress),
       requests,
       workshops,

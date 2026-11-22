@@ -8,7 +8,7 @@ import type { Lang } from '../../types/content.js';
 import type { AssistantAnswer } from './types.js';
 
 function normalise(s: string) {
-  return ' ' + s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ') + ' ';
+  return ' ' + s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ') + ' ';
 }
 
 export function matchKnowledge(question: string, lang: Lang): AssistantAnswer {

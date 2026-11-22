@@ -3,7 +3,7 @@ import type { AdminStats, Feedback, HelpRequest, LessonProgress, RequestStatus, 
 export interface StatsInput {
   learnerIds: string[];
   volunteers: Volunteer[];
-  sessions: { userId: string; createdAt: string }[];
+  sessions: { userId: string; createdAt: string; lessonId?: string }[];
   progress: LessonProgress[];
   requests: HelpRequest[];
   workshops: Workshop[];
@@ -21,8 +21,10 @@ export function computeStats(d: StatsInput, opts: { sinceDays: number | null; ca
   const requests = d.requests.filter((r) => inRange(r.createdAt) && catOk(r.category));
   const completed = d.progress.filter((p) => p.completionStatus === 'completed' && inRange(p.completedAt ?? p.updatedAt) && catOk(moduleFor[lessonCat(p.lessonId)] ?? 'other'));
   const workshops = d.workshops.filter((w) => inRange(w.date) && new Date(w.date).getTime() <= Date.now());
-  const sessions = d.sessions.filter((s) => inRange(s.createdAt));
-  const activeLearners = new Set([...sessions.map((s) => s.userId), ...completed.map((p) => p.userId)]);
+  const sessions = (d.sessions as { userId: string; createdAt: string; lessonId?: string }[])
+    .filter((s) => inRange(s.createdAt) && (!s.lessonId || catOk(moduleFor[lessonCat(s.lessonId)] ?? 'other')));
+  // Learners = people who actually used the app (opened a lesson, completed one or asked for help).
+  const activeLearners = new Set([...sessions.map((s) => s.userId), ...completed.map((p) => p.userId), ...requests.map((r) => r.userId)]);
 
   const byStatus: Record<RequestStatus, number> = { pending: 0, assigned: 0, in_progress: 0, resolved: 0 };
   const byCategory: Record<string, number> = {};
@@ -37,7 +39,7 @@ export function computeStats(d: StatsInput, opts: { sinceDays: number | null; ca
     : null;
 
   return {
-    learners: opts.sinceDays ? activeLearners.size : Math.max(d.learnerIds.length, activeLearners.size),
+    learners: activeLearners.size,
     volunteers: d.volunteers.length,
     sessions: sessions.length,
     lessonsCompleted: completed.length,

@@ -3,6 +3,7 @@ import { CalendarDays, CheckCircle2, MapPin, Send, Users } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
+import { useAction } from '@/hooks/useAction';
 import { store } from '@/services/data';
 import type { ComfortLevel, ContactPreference, RequestCategory, RequestStatus } from '@/services/data/types';
 import { containsSensitiveData } from '@/services/security/scamRules';
@@ -65,7 +66,7 @@ function RequestForm() {
       document.getElementById(`req-${Object.keys(errs)[0]}`)?.focus();
       return;
     }
-    if (!userId) return;
+    if (!userId || state === 'sending') return;
     setState('sending');
     try {
       await store.createHelpRequest(userId, {
@@ -141,6 +142,7 @@ function WorkshopForm() {
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const action = useAction();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -152,12 +154,12 @@ function WorkshopForm() {
     if (!PHONE_RE.test(phone.replace(/\D/g, '').slice(-10))) errs.phone = m.help.phoneInvalid;
     if (!consent) errs.consent = m.help.consentRequired;
     setErrors(errs);
-    if (Object.keys(errs).length || !userId) return;
-    await store.createHelpRequest(userId, {
+    if (Object.keys(errs).length || !userId || action.busy) return;
+    const ok = await action.run(() => store.createHelpRequest(userId, {
       type: 'workshop', category: topic, description: `${m.help.workshopTitle}: ${m.help.categories[topic]}`, level: 'some',
       preferredLanguage: lang, contactPreference: 'phone', workshop: { place: place.trim().slice(0, 80), size: n },
-    }, { firstName: firstName.trim().slice(0, 40), phone: phone.replace(/\D/g, '').slice(-10), consentAt: new Date().toISOString() });
-    setSent(true);
+    }, { firstName: firstName.trim().slice(0, 40), phone: phone.replace(/\D/g, '').slice(-10), consentAt: new Date().toISOString() }));
+    if (ok) setSent(true);
   };
 
   if (sent) return <Notice tone="success" title={m.help.workshopSuccess} role="status" />;
@@ -186,7 +188,8 @@ function WorkshopForm() {
         </Field>
       </div>
       <ConsentBox id="ws-consent" checked={consent} onChange={setConsent} error={errors.consent} />
-      <Button type="submit" variant="secondary"><Users className="size-5" aria-hidden /> {m.help.workshopSubmit}</Button>
+      {action.failed && <Notice tone="danger" role="alert">{m.common.errorGeneric}</Notice>}
+      <Button type="submit" variant="secondary" disabled={action.busy}><Users className="size-5" aria-hidden /> {m.help.workshopSubmit}</Button>
     </form>
   );
 }

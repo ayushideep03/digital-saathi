@@ -83,8 +83,16 @@ export function AppShell() {
   useEffect(() => {
     stop();
     window.scrollTo({ top: 0 });
-    const h1 = document.querySelector<HTMLElement>('main h1');
-    if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+    // Lazy pages render their heading a moment later, so wait for it (up to 3 s).
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const h1 = document.querySelector<HTMLElement>('main h1');
+      if (h1 || ++tries > 60) {
+        window.clearInterval(timer);
+        if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
   }, [location.pathname, stop]);
 
   return (

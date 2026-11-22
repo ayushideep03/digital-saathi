@@ -5,6 +5,7 @@ import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useProgress } from '@/hooks/useProgress';
 import { getLesson, nextLessonAfter } from '@/content';
+import { simForLesson } from '@/content/practice';
 import { store } from '@/services/data';
 import { PhoneIllustration } from '@/components/illustrations/StepIllustration';
 import { OrderPractice } from '@/components/learning/OrderPractice';
@@ -43,7 +44,7 @@ export default function LessonPage() {
   const onQuizFinished = async (score: number, total: number) => {
     if (!userId) return;
     const pct = Math.round((score / total) * 100);
-    await store.addQuizResult({ userId, lessonId: lesson.id, score, total, createdAt: new Date().toISOString() });
+    await store.addQuizResult({ userId, lessonId: lesson.id, score, total, createdAt: new Date().toISOString() }).catch((e) => console.error(e));
     await update(lesson.id, { quizScore: Math.max(pct, p?.quizScore ?? 0) });
   };
 
@@ -106,6 +107,11 @@ export default function LessonPage() {
         <SectionTitle id="practice-title">{m.lesson.practiceTitle}</SectionTitle>
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-lg border border-line bg-white p-5">
+            {simForLesson(lesson.id) && (
+              <Link to={`/practice/${simForLesson(lesson.id)!.id}`} className="mb-5 flex items-center gap-3 rounded-md bg-navy p-4 font-bold text-white hover:bg-navy-700">
+                <Smartphone className="size-6 shrink-0" aria-hidden /> {m.practice.tryInLesson}
+              </Link>
+            )}
             <h3 className="mb-1 text-[1.1875rem] font-bold">{m.lesson.orderTitle}</h3>
             <OrderPractice key={lesson.id} steps={lesson.steps} onSolved={() => setOrderSolved(true)} />
           </div>

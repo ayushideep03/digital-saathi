@@ -1,32 +1,24 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { store } from '@/services/data';
-import type { LessonProgress } from '@/services/data/types';
+import type { ProgressPatch } from '@/services/data/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from './useData';
 
-/** The current learner's lesson progress, with helpers to update it. */
+/** The current learner's lesson progress, with a helper to update it. */
 export function useProgress() {
   const { userId } = useAuth();
   const { data, loading, reload } = useData(() => (userId ? store.getProgress(userId) : Promise.resolve([])), [userId]);
-  const progress = data ?? [];
-  const byLesson = new Map(progress.map((p) => [p.lessonId, p]));
+  const progress = useMemo(() => data ?? [], [data]);
+  const byLesson = useMemo(() => new Map(progress.map((p) => [p.lessonId, p])), [progress]);
 
-  const update = useCallback(async (lessonId: string, patch: Partial<LessonProgress>) => {
+  const update = useCallback(async (lessonId: string, patch: ProgressPatch) => {
     if (!userId) return;
-    const existing = byLesson.get(lessonId);
-    const t = new Date().toISOString();
-    await store.saveProgress({
-      userId, lessonId,
-      completionStatus: existing?.completionStatus ?? 'in_progress',
-      quizScore: existing?.quizScore ?? null,
-      practiced: existing?.practiced ?? false,
-      practicalAssessmentStatus: existing?.practicalAssessmentStatus ?? 'not_assessed',
-      completedAt: existing?.completedAt,
-      ...patch,
-      updatedAt: t,
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, data]);
+    try {
+      await store.updateProgress(userId, lessonId, patch);
+    } catch (err) {
+      console.error('progress_update_failed', err);
+    }
+  }, [userId]);
 
-  return { progress, byLesson, loading, update, reload };
+  return { progress, byLesson, loading: loading || !userId, update, reload };
 }

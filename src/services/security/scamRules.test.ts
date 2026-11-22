@@ -48,6 +48,22 @@ describe('analyzeMessage', () => {
   });
 });
 
+describe('false positives and negatives', () => {
+  it('keeps the OTP signal when a request is followed by "do not share"', () => {
+    const r = analyzeMessage('Your SBI account will be blocked today. Send the OTP you received to our number to verify. Do not share this with anyone else.');
+    expect(r.signals.map((s) => s.id)).toContain('otp');
+    expect(r.level).toBe('high');
+  });
+  it('does not read missing spaces after full stops as links', () => {
+    expect(extractLinks('Dear customer.Your parcel is delayed.Please wait')).toEqual([]);
+    expect(analyzeMessage('Dear customer.Your parcel is delayed.Please wait').level).toBe('none');
+  });
+  it('does not treat words like "helping" as a PIN', () => {
+    expect(containsSensitiveData('Helping my mother with pension form 2024')).toBe(false);
+    expect(containsSensitiveData('my pin is 4321')).toBe(true);
+  });
+});
+
 describe('links', () => {
   it('identifies shorteners and official domains without fetching', () => {
     const links = extractLinks('Visit bit.ly/abc or https://www.digilocker.gov.in now');

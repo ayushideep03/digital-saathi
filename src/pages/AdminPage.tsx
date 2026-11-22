@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
+import { useAction } from '@/hooks/useAction';
 import { store } from '@/services/data';
 import type { HelpRequest, RequestCategory, RequestStatus, Volunteer, Workshop } from '@/services/data/types';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ export default function AdminPage() {
   const [range, setRange] = useState<(typeof RANGES)[number]>('90');
   const [category, setCategory] = useState<string>('all');
   const sinceDays = range === 'all' ? null : Number(range);
+  const assign = useAction();
 
   const { data: stats, error } = useData(() => store.getAdminStats({ sinceDays, category }), [sinceDays, category]);
   const { data: requests } = useData(() => store.listRequests(), []);
@@ -139,6 +141,7 @@ export default function AdminPage() {
 
       <section aria-labelledby="req-table" className="mt-12">
         <SectionTitle id="req-table">{m.admin.requestsTitle}</SectionTitle>
+        {assign.failed && <Notice tone="danger" role="alert" className="mb-3">{m.common.errorGeneric}</Notice>}
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
           <table className="w-full min-w-[640px] text-start text-base">
             <thead className="border-b border-line bg-ivory text-[0.9375rem] text-muted">
@@ -155,7 +158,7 @@ export default function AdminPage() {
                       <>
                         <label htmlFor={`as-${r.requestId}`} className="sr-only">{m.admin.assignTo}</label>
                         <select id={`as-${r.requestId}`} value={r.assignedVolunteerId ?? ''} className="min-h-11 rounded-md border border-sand-300 bg-white px-2"
-                          onChange={(e) => store.updateRequest(r.requestId, { assignedVolunteerId: e.target.value || null, status: e.target.value ? (r.status === 'pending' ? 'assigned' : r.status) : 'pending' })}>
+                          disabled={assign.busy} onChange={(e) => { const v = e.target.value; void assign.run(() => store.updateRequest(r.requestId, { assignedVolunteerId: v || null, status: v ? (r.status === 'pending' ? 'assigned' : r.status) : 'pending' })); }}>
                           <option value="">{m.admin.unassigned}</option>
                           {(volunteers ?? []).map((v) => <option key={v.volunteerId} value={v.volunteerId}>{v.name} ({v.assignedRequests})</option>)}
                         </select>
