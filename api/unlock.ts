@@ -1,6 +1,6 @@
 /** POST /api/unlock — checks the site password and sets the unlock cookie. */
 import { clientIp, rateLimit } from '../server/http.js';
-import { passwordMatches, safeNext, unlockCookie } from '../server/siteGate.js';
+import { passwordMatches, safeNext, unlockCookies } from '../server/siteGate.js';
 
 export async function POST(req: Request): Promise<Response> {
   const form = new URLSearchParams(await req.text());
@@ -19,8 +19,7 @@ export async function POST(req: Request): Promise<Response> {
     return new Response(null, { status: 303, headers: { location: back(true), 'cache-control': 'no-store' } });
   }
   const secure = new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
-  return new Response(null, {
-    status: 303,
-    headers: { location: back(false), 'set-cookie': await unlockCookie(secure), 'cache-control': 'no-store' },
-  });
+  const headers = new Headers({ location: back(false), 'cache-control': 'no-store' });
+  for (const c of await unlockCookies(secure)) headers.append('set-cookie', c);
+  return new Response(null, { status: 303, headers });
 }

@@ -18,12 +18,17 @@ function devApi(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         try {
           const { gate } = await server.ssrLoadModule('/server/siteGate.ts');
-          const blocked: Response | null = await gate(new Request(`http://localhost${req.url}`, {
+          const decision: { block?: Response; setCookie?: string } = await gate(new Request(`http://localhost${req.url}`, {
             method: req.method === 'GET' || req.method === 'HEAD' ? req.method : 'POST',
             headers: req.headers as Record<string, string>,
           }));
-          // Let Vite's own dev assets (/@vite, /src, /node_modules) load only once unlocked too.
-          if (!blocked) return next();
+          // Vite's own dev assets (/@vite, /src, /node_modules) also need the unlock cookie.
+          const blocked = decision.block;
+          if (!blocked) {
+            if (decision.setCookie) res.setHeader('set-cookie', decision.setCookie);
+            res.setHeader('cache-control', 'no-store');
+            return next();
+          }
           res.statusCode = blocked.status;
           blocked.headers.forEach((v, k) => res.setHeader(k, v));
           res.end(Buffer.from(await blocked.arrayBuffer()));
@@ -52,7 +57,9 @@ function devApi(): Plugin {
           });
           const response: Response = await handler(request);
           res.statusCode = response.status;
-          response.headers.forEach((v, k) => res.setHeader(k, v));
+          response.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
+          const cookies = response.headers.getSetCookie?.() ?? [];
+          if (cookies.length) res.setHeader('set-cookie', cookies);
           res.end(Buffer.from(await response.arrayBuffer()));
         } catch (err) {
           server.config.logger.error(String(err));
@@ -105,10 +112,17 @@ export default defineConfig(({ mode }) => {
         workbox: {
           // Precache the app shell and all bundled lesson content so
           // lessons, quizzes, illustrations and safety info work offline.
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          // index.html is NOT precached: every page load must reach the server,
+          // which asks for the password. Scripts, lesson content and images are
+          // cached, so an open app keeps working if the connection drops.
+          globPatterns: ['**/*.{js,css,svg,png,woff2}', 'offline.html'],
+          navigateFallback: null,
           runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkOnly',
+              options: { precacheFallback: { fallbackURL: '/offline.html' } },
+            },
             {
               urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
               handler: 'CacheFirst',

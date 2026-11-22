@@ -9,7 +9,8 @@
  */
 
 export const GATE_COOKIE = 'ds_gate';
-const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+/** One-time ticket that lets exactly one page load through after entering the password. */
+export const PASS_COOKIE = 'ds_pass';
 
 const DEFAULT_PASSWORD = '2029';
 
@@ -47,14 +48,24 @@ function readCookie(header: string | null, name: string): string | null {
   return null;
 }
 
-export async function isUnlocked(cookieHeader: string | null): Promise<boolean> {
-  const token = readCookie(cookieHeader, GATE_COOKIE);
+async function hasValidCookie(cookieHeader: string | null, name: string): Promise<boolean> {
+  const token = readCookie(cookieHeader, name);
   return !!token && timingSafeEqual(token, await expectedToken());
 }
 
-export async function unlockCookie(secure: boolean): Promise<string> {
-  return `${GATE_COOKIE}=${await expectedToken()}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+/**
+ * Cookies set after a correct password:
+ *  - ds_gate: session cookie (no expiry date) for scripts, styles and API calls of the open page;
+ *  - ds_pass: one-time ticket for the next page load, removed as soon as it is used.
+ * A refresh or a newly opened page has no ticket, so the password is asked again.
+ */
+export async function unlockCookies(secure: boolean): Promise<string[]> {
+  const token = await expectedToken();
+  const attrs = `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+  return [`${GATE_COOKIE}=${token}; ${attrs}`, `${PASS_COOKIE}=${token}; Max-Age=120; ${attrs}`];
 }
+
+export const CLEAR_PASS_COOKIE = `${PASS_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 /** Paths that must stay reachable before unlocking. */
 export function isPublicPath(pathname: string): boolean {
@@ -64,6 +75,15 @@ export function isPublicPath(pathname: string): boolean {
 /** Only allow redirects back to a local path. */
 export function safeNext(next: string | null): string {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+}
+
+/** A full page load (typing the URL, refreshing, opening a link). */
+function isPageLoad(request: Request, pathname: string): boolean {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  const dest = request.headers.get('sec-fetch-dest');
+  if (dest) return dest === 'document';
+  if (pathname.startsWith('/api/')) return false;
+  return (request.headers.get('accept') ?? '').includes('text/html');
 }
 
 /** Self-contained password page (no external assets, works on slow networks). */
@@ -88,7 +108,7 @@ button:focus-visible{outline:3px solid #2C8179;outline-offset:3px}
 <div class="brand"><svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#17324D"/><path d="M32 12c-11 0-20 7.6-20 17.5 0 5.4 2.7 10.2 7 13.4L17 52l9.6-5.1c1.7.4 3.5.6 5.4.6 11 0 20-7.6 20-17.5S43 12 32 12Z" fill="#FAF8F3"/><path d="M32 20.5l9 3.4v6.2c0 5.6-3.8 10.2-9 11.9-5.2-1.7-9-6.3-9-11.9v-6.2l9-3.4Z" fill="#2C8179"/></svg>
 <div><b>Digital Saathi</b><span lang="hi">डिजिटल साथी</span></div></div>
 <h1>Enter password <span lang="hi" style="display:block;font-size:20px">पासवर्ड डालें</span></h1>
-<p>This preview is private. Please enter the password to continue.</p>
+<p>This preview is private. Please enter the password each time you open or refresh the page.</p>
 ${error ? '<div class="err" role="alert">Wrong password. Please try again. / गलत पासवर्ड, फिर से कोशिश करें।</div>' : ''}
 <form method="post" action="/api/unlock">
 <input type="hidden" name="next" value="${esc(next)}">
@@ -102,17 +122,30 @@ ${error ? '<div class="err" role="alert">Wrong password. Please try again. / ग
   });
 }
 
-/** Decide what to do with a request: null = allowed, otherwise the response to send. */
-export async function gate(request: Request): Promise<Response | null> {
+export interface GateDecision {
+  /** Response to send instead of the app, if the request is not allowed. */
+  block?: Response;
+  /** Set-Cookie header to add to the app's response. */
+  setCookie?: string;
+}
+
+/** Decide what to do with a request. */
+export async function gate(request: Request): Promise<GateDecision> {
   const url = new URL(request.url);
-  if (isPublicPath(url.pathname)) return null;
-  if (await isUnlocked(request.headers.get('cookie'))) return null;
+  if (isPublicPath(url.pathname)) return {};
+  const cookies = request.headers.get('cookie');
+
+  if (isPageLoad(request, url.pathname)) {
+    // Every page load needs a fresh one-time ticket from the password form.
+    if (await hasValidCookie(cookies, PASS_COOKIE)) return { setCookie: CLEAR_PASS_COOKIE };
+    const next = url.pathname + url.search.replace(/([?&])error=1(&|$)/, '$1').replace(/[?&]$/, '');
+    return { block: gatePage(next, url.searchParams.get('error') === '1') };
+  }
+
+  // Scripts, styles, images, the service worker and API calls made by an open page.
+  if (await hasValidCookie(cookies, GATE_COOKIE)) return {};
   if (url.pathname.startsWith('/api/')) {
-    return new Response(JSON.stringify({ error: 'locked' }), { status: 401, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    return { block: new Response(JSON.stringify({ error: 'locked' }), { status: 401, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) };
   }
-  // Static assets requested before unlocking get a plain 401 (no page leaks).
-  if (request.method !== 'GET' || /\.[a-z0-9]+$/i.test(url.pathname) && !url.pathname.endsWith('.html')) {
-    return new Response('Locked', { status: 401, headers: { 'cache-control': 'no-store' } });
-  }
-  return gatePage(url.pathname + url.search.replace(/([?&])error=1(&|$)/, '$1').replace(/[?&]$/, ''), url.searchParams.get('error') === '1');
+  return { block: new Response('Locked', { status: 401, headers: { 'cache-control': 'no-store' } }) };
 }
