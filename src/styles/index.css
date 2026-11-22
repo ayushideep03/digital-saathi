@@ -77,7 +77,7 @@ html[data-script="deva"] :is(h1, h2, h3), :is([lang="hi"], [lang="gbm"]) :is(h1,
 /* Urdu Nastaliq is tall and sloped: generous line height, no letter spacing. */
 html[data-script="arab"] body, [lang="ur"] { font-family: var(--font-urdu); line-height: 2.2; }
 html[data-script="arab"] :is(h1, h2, h3), [lang="ur"] :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.9; }
-html[data-script="arab"] :is(input, textarea, select, button) { font-family: var(--font-urdu); }
+html[data-script="arab"] :is(input, textarea, select, button):not([lang="en"] *) { font-family: var(--font-urdu); }
 
 }
 
