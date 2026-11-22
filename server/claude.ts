@@ -8,7 +8,7 @@ import type { AssistantAnswer } from '../src/services/ai/types.js';
 
 export const MODEL = 'claude-opus-5-5';
 
-export function aiConfigured(): boolean {
+export function claudeConfigured(): boolean {
   return !!process.env.ANTHROPIC_API_KEY;
 }
 
@@ -18,7 +18,7 @@ function getClient() {
   return client;
 }
 
-const LANG_NAME = {
+export const LANG_NAME = {
   en: 'simple English',
   hi: 'simple Hindi written in Devanagari script',
   hinglish: 'natural Hinglish (Hindi written in Roman/English letters, as people type on WhatsApp)',
@@ -26,7 +26,7 @@ const LANG_NAME = {
   gbm: 'simple Garhwali (the language of Garhwal, Uttarakhand) written in Devanagari, using genuine Garhwali words and grammar (for example छ/च, नी, क्य, कनै, मेरु, मा, थैं), not Hindi',
 };
 
-const ASSISTANT_SYSTEM = `You are "Digital Saathi", a patient, warm guide that helps senior citizens and first-time smartphone users in Roorkee, Uttarakhand, India learn to use their phones and stay safe online.
+export const ASSISTANT_SYSTEM = `You are "Digital Saathi", a patient, warm guide that helps senior citizens and first-time smartphone users in Roorkee, Uttarakhand, India learn to use their phones and stay safe online.
 
 How you answer:
 - Users may write in English, Hindi, Hinglish, Urdu or Garhwali. Always reply in the language named at the end of their message.
@@ -46,7 +46,7 @@ How you answer:
 Available lessons (id: title):
 ${lessonCatalogText}`;
 
-const ANSWER_SCHEMA = {
+export const ANSWER_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['needsClarification', 'intro', 'steps', 'safetyNote', 'relatedLessonId'],
@@ -86,13 +86,18 @@ export async function askClaude(
   if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
     throw new Error(`ai_${response.stop_reason}`);
   }
-  const parsed = JSON.parse(textOf(response.content)) as Record<string, unknown>;
+  return toAnswer(textOf(response.content), replyLang);
+}
+
+/** Validates the model's JSON answer and turns it into an AssistantAnswer. */
+export function toAnswer(raw: string, replyLang: AssistantAnswer['language']): AssistantAnswer {
+  const parsed = JSON.parse(raw) as Record<string, unknown>;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.filter((s): s is string => typeof s === 'string').slice(0, 10) : [];
   const related = typeof parsed.relatedLessonId === 'string' && lessonIds.has(parsed.relatedLessonId) ? parsed.relatedLessonId : undefined;
   const intro = typeof parsed.intro === 'string' ? parsed.intro : '';
   if (!intro && !steps.length) throw new Error('ai_empty');
   return {
-    source: 'ai',
+    source: 'ai' as const,
     language: replyLang,
     needsClarification: parsed.needsClarification === true,
     intro,
@@ -102,7 +107,7 @@ export async function askClaude(
   };
 }
 
-const EXPLAIN_SYSTEM = `You explain suspicious-message check results to older adults in India who are new to smartphones.
+export const EXPLAIN_SYSTEM = `You explain suspicious-message check results to older adults in India who are new to smartphones.
 You receive a message (personal numbers already hidden), a risk level and the warning signs found by fixed safety rules.
 Write 3 to 5 short, calm sentences that explain in plain words what the message seems to want and why the warning signs matter, then what to do.
 Rules: Never say the message is definitely safe or definitely a fraud — speak of "signs". Never tell the user to open the link, call numbers in the message, or reply.
@@ -126,4 +131,19 @@ export async function explainMessageWithClaude(message: string, lang: AssistantA
   const text = textOf(response.content).trim();
   if (!text) throw new Error('ai_empty');
   return text;
+}
+
+/** Generic structured JSON completion (used for the learning path). */
+export async function claudeJson(system: string, user: string, schema: Record<string, unknown>): Promise<string> {
+  const response = await getClient().beta.messages.create({
+    model: MODEL,
+    max_tokens: 3000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+    system,
+    messages: [{ role: 'user', content: user }],
+  });
+  if (response.stop_reason === 'refusal') throw new Error('ai_refusal');
+  return textOf(response.content);
 }

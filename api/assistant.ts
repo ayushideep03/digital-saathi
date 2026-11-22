@@ -1,5 +1,5 @@
 /** POST /api/assistant — answers a digital-literacy question. */
-import { askClaude, aiConfigured } from '../server/claude.js';
+import { aiConfigured, ask, describeError } from '../server/ai.js';
 import { cleanText, clientIp, isLang, json, rateLimit, readJson } from '../server/http.js';
 import { replyLanguage } from '../server/replyLanguage.js';
 import { matchKnowledge } from '../src/services/ai/knowledgeMatcher.js';
@@ -37,9 +37,9 @@ export async function POST(req: Request): Promise<Response> {
   if (!aiConfigured()) return json(matchKnowledge(question, lang));
 
   try {
-    return json(await askClaude(question, lang, history));
+    return json(await ask(question, lang, history));
   } catch (err) {
-    console.error('assistant_ai_error', err instanceof Error ? err.message : err);
+    console.error('assistant_ai_error', describeError(err));
     return json({ ...matchKnowledge(question, lang), fallback: true });
   }
 }

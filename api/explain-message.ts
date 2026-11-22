@@ -3,7 +3,7 @@
  * The warning signs themselves come from the rule engine (run on the device);
  * this endpoint only adds a simple explanation. Messages are not stored or logged.
  */
-import { aiConfigured, explainMessageWithClaude } from '../server/claude.js';
+import { aiConfigured, describeError, explainMessage } from '../server/ai.js';
 import { cleanText, clientIp, isLang, json, rateLimit, readJson } from '../server/http.js';
 import { analyzeMessage, redact } from '../src/services/security/scamRules.js';
 
@@ -26,10 +26,10 @@ export async function POST(req: Request): Promise<Response> {
   if (!aiConfigured()) return json({ configured: false, result });
 
   try {
-    const explanation = await explainMessageWithClaude(redact(message), lang, result.level, result.signals.map((s) => s.id));
+    const explanation = await explainMessage(redact(message), lang, result.level, result.signals.map((s) => s.id));
     return json({ configured: true, result, explanation });
   } catch (err) {
-    console.error('explain_ai_error', err instanceof Error ? err.message : 'unknown');
+    console.error('explain_ai_error', describeError(err));
     return json({ configured: true, result, error: 'ai_failed' }, 502);
   }
 }
