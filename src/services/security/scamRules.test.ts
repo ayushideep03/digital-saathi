@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeMessage, containsSensitiveData, detectLanguage, extractLinks, redact } from './scamRules';
+
+describe('analyzeMessage', () => {
+  it('flags a KYC phishing SMS as high risk', () => {
+    const r = analyzeMessage('Dear customer your SBI account will be blocked today. Update KYC immediately at http://sbi-kyc-update.xyz/login');
+    expect(r.level).toBe('high');
+    const ids = r.signals.map((s) => s.id);
+    expect(ids).toEqual(expect.arrayContaining(['urgency', 'threat', 'kyc', 'badDomain']));
+    expect(r.actions).toContain('noClick');
+  });
+
+  it('flags an OTP request', () => {
+    const r = analyzeMessage('Sir I am calling from bank, please share the OTP you received to stop the block.');
+    expect(r.signals.map((s) => s.id)).toContain('otp');
+    expect(['suspicious', 'high']).toContain(r.level);
+  });
+
+  it('does not treat a normal OTP delivery as a request', () => {
+    const r = analyzeMessage('123456 is your OTP for login. Do not share it with anyone.');
+    expect(r.signals.map((s) => s.id)).not.toContain('otp');
+  });
+
+  it('flags "scan QR to receive money"', () => {
+    const r = analyzeMessage('Scan this QR code and enter your UPI PIN to receive Rs 5000 cashback');
+    expect(r.signals.map((s) => s.id)).toContain('collect');
+    expect(r.level).toBe('high');
+  });
+
+  it('understands Hindi and Hinglish', () => {
+    expect(analyzeMessage('आपका खाता बंद हो जाएगा, तुरंत ओटीपी बताएं').level).toBe('high');
+    expect(analyzeMessage('Aapki lottery lagi hai, paise bhejo turant').signals.length).toBeGreaterThan(1);
+  });
+
+  it('returns no warning signs for an ordinary family message', () => {
+    const r = analyzeMessage('Papa, I will reach home by 7 pm. Please keep the gate open.');
+    expect(r.level).toBe('none');
+  });
+
+  it('flags screen-sharing apps', () => {
+    expect(analyzeMessage('Please install AnyDesk so our customer care can help you').signals.map((s) => s.id)).toContain('remote');
+  });
+});
+
+describe('links', () => {
+  it('identifies shorteners and official domains without fetching', () => {
+    const links = extractLinks('Visit bit.ly/abc or https://www.digilocker.gov.in now');
+    expect(links.find((l) => l.host === 'bit.ly')?.flags).toContain('short');
+    expect(links.find((l) => l.host === 'www.digilocker.gov.in')?.flags).toEqual([]);
+  });
+});
+
+describe('helpers', () => {
+  it('detects language', () => {
+    expect(detectLanguage('मुझे फोटो भेजना है')).toBe('hi');
+    expect(detectLanguage('Mere phone mein internet nahi chal raha')).toBe('hinglish');
+    expect(detectLanguage('How do I identify a fake bank call?')).toBe('en');
+  });
+  it('detects secrets and redacts numbers', () => {
+    expect(containsSensitiveData('my otp is 482913')).toBe(true);
+    expect(containsSensitiveData('what is an otp?')).toBe(false);
+    expect(redact('call 98765 43210 or mail a@b.com')).not.toMatch(/\d{5}/);
+  });
+});
