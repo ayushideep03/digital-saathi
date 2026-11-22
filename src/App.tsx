@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import HomePage from '@/pages/HomePage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import { RouteError } from '@/components/layout/RouteError';
 
 // Route-level code splitting keeps the first load small on slow connections.
 const AssistantPage = lazy(() => import('@/pages/AssistantPage'));
@@ -23,6 +24,10 @@ const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const StaffLoginPage = lazy(() => import('@/pages/StaffLoginPage'));
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
 const DemoGuidePage = lazy(() => import('@/pages/DemoGuidePage'));
+const PracticeListPage = lazy(() => import('@/pages/PracticePage').then((m) => ({ default: m.PracticeListPage })));
+const PracticeRunPage = lazy(() => import('@/pages/PracticePage'));
+const PathPage = lazy(() => import('@/pages/PathPage'));
+const PathStartPage = lazy(() => import('@/pages/PathPage').then((m) => ({ default: m.PathStartPage })));
 
 function PageFallback() {
   return <div className="h-40 animate-pulse rounded-lg bg-sand/60" aria-hidden />;
@@ -33,6 +38,7 @@ const s = (el: React.ReactNode) => <Suspense fallback={<PageFallback />}>{el}</S
 const router = createBrowserRouter([
   {
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/ask', element: s(<AssistantPage />) },
@@ -53,6 +59,10 @@ const router = createBrowserRouter([
       { path: '/staff-login', element: s(<StaffLoginPage />) },
       { path: '/privacy', element: s(<PrivacyPage />) },
       { path: '/demo', element: s(<DemoGuidePage />) },
+      { path: '/practice', element: s(<PracticeListPage />) },
+      { path: '/path', element: s(<PathPage />) },
+      { path: '/path/start', element: s(<PathStartPage />) },
+      { path: '/practice/:simId', element: s(<PracticeRunPage />) },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

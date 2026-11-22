@@ -4,6 +4,8 @@ import { scamExplainers } from './scams';
 import { simulatorScenarios } from './simulator';
 import { safetyTips } from './tips';
 import { knowledgeBase } from './knowledge';
+import { practiceSims } from './practice';
+import { assessmentQuestions, goalOptions, selfOptions } from './assessment';
 import { matchKnowledge } from '../services/ai/knowledgeMatcher';
 
 const LANGS = ['en', 'hi', 'hinglish', 'ur', 'gbm'];
@@ -20,7 +22,7 @@ function l10ns(v: unknown, out: Record<string, string>[] = []): Record<string, s
 
 describe('translations', () => {
   it('every content string is translated into all five languages', () => {
-    const all = l10ns([allLessons, scamExplainers, simulatorScenarios, safetyTips, knowledgeBase]);
+    const all = l10ns([allLessons, scamExplainers, simulatorScenarios, safetyTips, knowledgeBase, practiceSims, assessmentQuestions, goalOptions, selfOptions]);
     expect(all.length).toBeGreaterThan(1000);
     const blanks = all.filter((x) => LANGS.some((l) => typeof x[l] !== 'string' || !x[l].trim()));
     expect(blanks).toEqual([]);
@@ -35,5 +37,11 @@ describe('translations', () => {
     const ur = matchKnowledge('او ٹی پی کوئی مانگے تو کیا کروں', 'ur');
     expect(ur.noMatch).toBeFalsy();
     expect(/[؀-ۿ]/.test(ur.intro)).toBe(true);
+  });
+});
+
+describe('offline guide matching', () => {
+  it('does not confuse Hindi words that differ only by vowel signs', () => {
+    expect(matchKnowledge('बिजली का बिल कैसे भरें', 'hi').relatedLessonId).not.toBe('m2-voice-notes');
   });
 });

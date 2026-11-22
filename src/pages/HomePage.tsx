@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronRight, Lightbulb, MessageSquareWarning, BookOpenCheck, Gamepad2, PhoneCall, Send } from 'lucide-react';
+import { ArrowRight, ChevronRight, Lightbulb, MessageSquareWarning, BookOpenCheck, Gamepad2, PhoneCall, Send, Hand } from 'lucide-react';
+import { practiceSims } from '@/content/practice';
+import { PathIntro, usePlan } from '@/pages/PathPage';
+import { Route as RouteIcon } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { useProgress } from '@/hooks/useProgress';
 import { MODULE_ORDER, allLessons, getLesson, lessonsByModule } from '@/content';
@@ -24,6 +27,8 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { progress, byLesson } = useProgress();
   const [q, setQ] = useState('');
+  const { data: plan, loading: planLoading } = usePlan();
+  const pathNext = plan?.lessonIds.map((id) => getLesson(id)).find((l) => l && byLesson.get(l.id)?.completionStatus !== 'completed');
 
   const inProgress = [...progress]
     .filter((p) => p.completionStatus === 'in_progress')
@@ -74,6 +79,40 @@ export default function HomePage() {
             </ul>
           </div>
         </div>
+      </section>
+
+      {/* Personalised learning path */}
+      {!planLoading && (plan ? (
+        pathNext && (
+          <Link to={`/lesson/${pathNext.id}`} className="group flex items-center gap-4 rounded-lg border-2 border-teal bg-white p-5 hover:bg-teal-50">
+            <RouteIcon className="size-8 shrink-0 text-teal" aria-hidden />
+            <span className="flex-1">
+              <span className="block text-[0.9375rem] font-semibold text-muted">{m.path.homeNext}</span>
+              <span className="block text-[1.25rem] font-bold text-navy group-hover:underline">{tl(pathNext.title)}</span>
+            </span>
+            <ChevronRight className="size-6 text-muted" aria-hidden />
+          </Link>
+        )
+      ) : <PathIntro compact />)}
+
+      {/* Learn by doing: practise on a pretend phone */}
+      <section aria-labelledby="practice-title" className="rounded-lg border border-line bg-teal-50 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-xl">
+            <h2 id="practice-title" className="flex items-center gap-2 text-[1.375rem] font-bold"><Hand className="size-6 text-teal" aria-hidden /> {m.practice.homeTitle}</h2>
+            <p className="mt-1 text-muted">{m.practice.homeDesc}</p>
+          </div>
+          <Button asChild variant="teal"><Link to="/practice">{m.practice.start}</Link></Button>
+        </div>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {practiceSims.map((s) => (
+            <li key={s.id}>
+              <Link to={`/practice/${s.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal/30 bg-white px-4 font-semibold text-navy hover:border-teal">
+                {tl(s.title)}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* A: Continue learning */}

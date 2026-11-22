@@ -9,6 +9,7 @@ import type { LessonProgress } from '@/services/data/types';
 import { MODULE_ORDER, SKILLS, allLessons, getLesson, lessonForSkill, lessonsByModule } from '@/content';
 import type { SkillId } from '@/types/content';
 import { Badge, PageHeader, ProgressBar, SectionTitle } from '@/components/ui/misc';
+import { IndependenceCard } from '@/components/learning/IndependenceCard';
 import { formatDate } from '@/lib/utils';
 
 export type SkillLevel = 'notStarted' | 'learned' | 'practised' | 'demonstrated';
@@ -72,6 +73,8 @@ export default function ProgressPage() {
   return (
     <div>
       <PageHeader title={m.progress.title} desc={m.progress.desc} />
+
+      <div className="mb-6"><IndependenceCard byLesson={byLesson} /></div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
         {stats.map((s) => (

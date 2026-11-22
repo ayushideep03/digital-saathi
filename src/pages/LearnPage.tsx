@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, CloudDownload, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, CloudDownload, CheckCircle2, Hand } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { useProgress } from '@/hooks/useProgress';
 import { useOfflineReady } from '@/hooks/useOfflineReady';
@@ -21,6 +21,22 @@ export default function LearnPage() {
           {offline ? m.learn.offlineReady : m.learn.offlineNotReady}
         </p>
       </PageHeader>
+
+      <Link to="/path" className="group mb-3 flex items-center gap-4 rounded-lg border border-teal/40 bg-white p-5 hover:bg-teal-50">
+        <span className="flex-1">
+          <span className="block text-[1.1875rem] font-bold text-navy group-hover:underline">{m.path.navLabel}</span>
+          <span className="block text-base text-muted">{m.path.desc}</span>
+        </span>
+        <ChevronRight className="size-6 text-muted" aria-hidden />
+      </Link>
+      <Link to="/practice" className="group mb-6 flex items-center gap-4 rounded-lg bg-teal-50 p-5 hover:bg-teal-50/70">
+        <Hand className="size-8 shrink-0 text-teal" aria-hidden />
+        <span className="flex-1">
+          <span className="block text-[1.1875rem] font-bold text-navy group-hover:underline">{m.practice.homeTitle}</span>
+          <span className="block text-base text-muted">{m.practice.homeDesc}</span>
+        </span>
+        <ChevronRight className="size-6 text-muted" aria-hidden />
+      </Link>
 
       <ol className="space-y-4">
         {MODULE_ORDER.map((mod, i) => {
