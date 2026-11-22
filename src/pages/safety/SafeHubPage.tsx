@@ -6,7 +6,7 @@ import { OnlineSafety } from '@/components/illustrations/Scenes';
 import { PageHeader, SectionTitle } from '@/components/ui/misc';
 
 export default function SafeHubPage() {
-  const { m, tl } = useLang();
+  const { m, tl, lang } = useLang();
   const items = [
     { to: '/safe/check', icon: MessageSquareWarning, t: m.safe.checkTitle, d: m.safe.checkDesc },
     { to: '/safe/scams', icon: BookOpenCheck, t: m.safe.scamsTitle, d: m.safe.scamsDesc },
@@ -15,7 +15,7 @@ export default function SafeHubPage() {
   return (
     <div>
       <div className="grid items-center gap-6 md:grid-cols-[1.5fr_1fr]">
-        <PageHeader eyebrow="ऑनलाइन सुरक्षा" title={m.safe.title} desc={m.safe.desc} />
+        <PageHeader eyebrow={lang === "hi" || lang === "gbm" ? undefined : "ऑनलाइन सुरक्षा"} title={m.safe.title} desc={m.safe.desc} />
         <OnlineSafety className="mx-auto mb-8 w-full max-w-[240px]" />
       </div>
 

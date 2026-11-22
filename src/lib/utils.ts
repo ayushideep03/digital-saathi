@@ -34,7 +34,8 @@ export function uid(prefix = ''): string {
   return prefix + rnd;
 }
 
+const DATE_LOCALE: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN', ur: 'ur-IN', gbm: 'hi-IN' };
+
 export function formatDate(iso: string, lang: string): string {
-  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
-  return new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(DATE_LOCALE[lang] ?? 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }

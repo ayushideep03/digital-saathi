@@ -2,11 +2,17 @@ import { Check, Languages } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { useLang } from '@/context/LanguageContext';
-import { LANGS } from '@/services/translation';
+import { LANGS, langProps } from '@/services/translation';
 import { cn } from '@/lib/utils';
 import type { Lang } from '@/types/content';
 
-const SAMPLE: Record<Lang, string> = { en: 'Namaste! Welcome.', hi: 'नमस्ते! आपका स्वागत है।', hinglish: 'Namaste! Aapka swagat hai.' };
+const SAMPLE: Record<Lang, string> = {
+  en: 'Namaste! Welcome.',
+  hi: 'नमस्ते! आपका स्वागत है।',
+  hinglish: 'Namaste! Aapka swagat hai.',
+  ur: 'آداب! خوش آمدید۔',
+  gbm: 'सेवा लगाणु छौं! तुमरु स्वागत च।',
+};
 
 /** Inline list of language options (used in the dialog and in Settings). */
 export function LanguageOptions({ onPicked }: { onPicked?: () => void }) {
@@ -20,13 +26,13 @@ export function LanguageOptions({ onPicked }: { onPicked?: () => void }) {
           aria-checked={lang === l}
           onClick={() => { setLang(l); onPicked?.(); }}
           className={cn(
-            'flex min-h-14 items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors',
+            'flex min-h-14 items-center justify-between gap-3 rounded-md border px-4 py-3 text-start transition-colors',
             lang === l ? 'border-teal bg-teal-50 ring-1 ring-teal' : 'border-sand-300 bg-white hover:border-navy/40',
           )}
         >
           <span>
-            <span lang={l === 'hi' ? 'hi' : undefined} className="block text-[1.125rem] font-bold text-navy">{m.langNames[l]}</span>
-            <span lang={l === 'hi' ? 'hi' : undefined} className="block text-base text-muted">{SAMPLE[l]}</span>
+            <span {...langProps(l)} className="block text-[1.125rem] font-bold text-navy">{m.langNames[l]}</span>
+            <span {...langProps(l)} className="block text-base text-muted">{SAMPLE[l]}</span>
           </span>
           {lang === l && <Check className="size-6 text-teal" aria-hidden />}
         </button>

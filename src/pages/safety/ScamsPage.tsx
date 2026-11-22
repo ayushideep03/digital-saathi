@@ -65,12 +65,12 @@ export function ScamDetailPage() {
         </div>
         <section className="rounded-lg border-2 border-danger/30 bg-danger-50 p-5">
           <h2 className="mb-3 flex items-center gap-2 text-[1.25rem] font-bold text-[#7a2b2b]"><Siren className="size-6 text-danger" aria-hidden /> {m.scams.ifTargeted}</h2>
-          <ol className="list-decimal space-y-2 pl-6 text-[#4d1f1f]">{s.ifTargeted.map((t) => <li key={tl(t)}>{tl(t)}</li>)}</ol>
+          <ol className="list-decimal space-y-2 ps-6 text-[#4d1f1f]">{s.ifTargeted.map((t) => <li key={tl(t)}>{tl(t)}</li>)}</ol>
           <Button asChild variant="danger" className="mt-4"><a href="tel:1930">{m.emergency.call}</a></Button>
         </section>
         <section className="rounded-lg border border-line bg-white p-5">
           <h2 className="mb-2 flex items-center gap-2 text-[1.25rem] font-bold"><MessageSquareText className="size-6 text-muted" aria-hidden /> {m.scams.example}</h2>
-          <blockquote className="rounded-md border-l-4 border-amber bg-ivory p-4 text-[1.0625rem] italic">{tl(s.example)}</blockquote>
+          <blockquote className="rounded-md border-s-4 border-amber bg-ivory p-4 text-[1.0625rem] italic">{tl(s.example)}</blockquote>
           <p className="mt-2 text-base text-muted">{m.scams.exampleNote}</p>
         </section>
       </div>

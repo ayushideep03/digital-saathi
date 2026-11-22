@@ -6,7 +6,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
 import { useSpeaker } from '@/hooks/useSpeech';
 import { askAssistant, SensitiveDataError, type AssistantResult } from '@/services/ai/assistantClient';
-import { speechLocale } from '@/services/translation';
+import { speechLocale, langProps } from '@/services/translation';
 import { MicButton } from '@/components/voice/MicButton';
 import { AnswerView, answerSpeechText } from '@/components/voice/AnswerView';
 import { Button } from '@/components/ui/button';
@@ -32,8 +32,9 @@ export default function AssistantPage() {
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState('');
-  // Hinglish speakers use the Hindi recogniser; it understands mixed speech best.
-  const [speakLang, setSpeakLang] = useState<'hi' | 'en'>(lang === 'en' ? 'en' : 'hi');
+  // Hinglish and Garhwali speakers use the Hindi recogniser (no Garhwali engine exists;
+  // Hindi understands mixed speech best).
+  const [speakLang, setSpeakLang] = useState<'hi' | 'en' | 'ur'>(lang === 'en' ? 'en' : lang === 'ur' ? 'ur' : 'hi');
   const endRef = useRef<HTMLLIElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -103,17 +104,17 @@ export default function AssistantPage() {
           <div className="flex flex-col items-center gap-5">
             <div role="radiogroup" aria-label={m.assistant.voiceLang} className="flex flex-wrap items-center justify-center gap-2">
               <span className="w-full text-center text-base font-semibold text-muted">{m.assistant.voiceLang}</span>
-              {(['hi', 'en'] as const).map((l) => (
+              {(['hi', 'ur', 'en'] as const).map((l) => (
                 <button
                   key={l}
                   role="radio"
                   aria-checked={speakLang === l}
                   onClick={() => setSpeakLang(l)}
                   disabled={voice.state === 'listening'}
-                  lang={l === 'hi' ? 'hi' : 'en'}
+                  {...langProps(l)}
                   className={cn('min-h-11 rounded-full border px-4 font-semibold', speakLang === l ? 'border-navy bg-navy text-white' : 'border-sand-300 bg-white text-navy')}
                 >
-                  {l === 'hi' ? 'हिन्दी / Hinglish' : 'English'}
+                  {l === 'hi' ? 'हिन्दी / Hinglish / गढ़वाली' : l === 'ur' ? 'اردو' : 'English'}
                 </button>
               ))}
             </div>
@@ -174,7 +175,7 @@ export default function AssistantPage() {
             <ul className="divide-y divide-line rounded-lg border border-line bg-white">
               {m.assistant.examples.map((ex) => (
                 <li key={ex}>
-                  <button onClick={() => ask(ex)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left font-semibold text-navy hover:bg-softblue">
+                  <button onClick={() => ask(ex)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-start font-semibold text-navy hover:bg-softblue">
                     <MessageCircleQuestion className="size-5 shrink-0 text-teal" aria-hidden /> {ex}
                   </button>
                 </li>
@@ -194,11 +195,11 @@ export default function AssistantPage() {
           <ol className="space-y-6">
             {turns.map((t, i) => (
               <li key={t.id} ref={i === turns.length - 1 ? endRef : undefined} className="space-y-3">
-                <div className="ml-auto max-w-[85%] rounded-lg rounded-br-sm bg-sand px-4 py-3">
+                <div className="ms-auto max-w-[85%] rounded-lg rounded-ee-sm bg-sand px-4 py-3">
                   <p className="text-[0.875rem] font-bold text-muted">{m.assistant.you}</p>
                   <p className="text-[1.125rem]">{t.question}</p>
                 </div>
-                <div className="max-w-[95%] rounded-lg rounded-bl-sm border border-line bg-white px-4 py-4 sm:px-6" aria-live="polite">
+                <div className="max-w-[95%] rounded-lg rounded-es-sm border border-line bg-white px-4 py-4 sm:px-6" aria-live="polite">
                   <p className="mb-2 text-[0.875rem] font-bold text-teal">{m.assistant.saathi}</p>
                   {t.error === 'sensitive' ? (
                     <Notice tone="danger">{m.assistant.sensitiveWarning}</Notice>

@@ -58,7 +58,7 @@ const hinglish: Messages = {
     accessibility: 'Text size aur display',
     more: 'Aur',
   },
-  langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish' },
+  langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
   home: {
     greeting: 'Namaste! Aaj aap kya seekhna chahenge?',
     subtitle: 'Technology ko bharose aur safety ke saath use karne mein aapka dost.',
@@ -94,7 +94,7 @@ const hinglish: Messages = {
   },
   assistant: {
     title: 'Digital Saathi se poochhein',
-    desc: 'Apna sawaal Hindi, English ya Hinglish mein boliye ya type kijiye.',
+    desc: 'Apna sawaal Hindi, English, Hinglish, Urdu ya Garhwali mein boliye ya type kijiye.',
     tapToSpeak: 'Bolne ke liye tap kijiye',
     listening: 'Sun rahe hain… ab boliye',
     processing: 'Jawaab dhoondh rahe hain…',
@@ -390,7 +390,7 @@ const hinglish: Messages = {
   settings: {
     title: 'Settings',
     language: 'Bhasha',
-    languageNote: 'Urdu, Garhwali aur Punjabi jaisi aur bhashayein local logon ke saath test karne ke baad jodi jayengi.',
+    languageNote: 'Aap Digital Saathi ko English, Hindi, Hinglish, Urdu aur Garhwali mein use kar sakte hain. Garhwali ke liye Hindi voice use hoti hai.',
     textSize: 'Text size',
     sizes: { normal: 'Normal', large: 'Bada', larger: 'Aur bada', largest: 'Sabse bada' },
     preview: 'Preview: Text aisa dikhega.',
@@ -513,7 +513,7 @@ const hinglish: Messages = {
     title: 'Demo guide',
     intro: 'Ye guide evaluators ko har feature try karne mein madad karti hai. App nakli sample data use karta hai aur simulated AI jawaabon par saaf label lagata hai.',
     items: [
-      { t: 'Bhasha badaliye', d: 'Upar diye language button se English, हिन्दी aur Hinglish ke beech badaliye.' },
+      { t: 'Bhasha badaliye', d: 'Upar diye language button se English, हिन्दी, Hinglish, اردو aur गढ़वाली ke beech badaliye.' },
       { t: 'Bol kar poochhiye', d: 'Saathi se poochhein kholiye aur microphone par tap kijiye. Microphone permission ke saath Chrome aur Edge mein chalta hai.' },
       { t: 'Type karke poochhiye', d: 'Koi sawaal type kijiye, jaise “Mere phone mein internet nahi chal raha”.' },
       { t: 'Lesson kijiye', d: 'Seekhein kholiye, koi topic chuniye aur practice aur quiz ke saath ek lesson poora kijiye.' },

@@ -68,7 +68,7 @@ export default function SimulatorPage() {
                   <span className="block text-[0.8125rem] text-muted">{m.simulator.channel[s.channel]}</span>
                 </span>
               </div>
-              <div className="mt-3 rounded-lg rounded-tl-sm bg-white p-3 text-[1.0625rem] shadow-soft">{tl(s.message)}</div>
+              <div className="mt-3 rounded-lg rounded-ss-sm bg-white p-3 text-[1.0625rem] shadow-soft">{tl(s.message)}</div>
               <div className="mt-3"><ListenButton id={`sim-${s.id}`} text={tl(s.message)} variant="ghost" /></div>
             </div>
 
@@ -87,7 +87,7 @@ export default function SimulatorPage() {
                         disabled={reveal}
                         aria-pressed={picked}
                         className={cn(
-                          'flex min-h-14 items-start gap-3 rounded-md border px-4 py-3 text-left font-semibold',
+                          'flex min-h-14 items-start gap-3 rounded-md border px-4 py-3 text-start font-semibold',
                           !reveal && 'border-sand-300 bg-white hover:border-navy/40',
                           reveal && c.safe && 'border-success bg-success-50',
                           reveal && picked && !c.safe && 'border-danger bg-danger-50',

@@ -92,7 +92,7 @@ export function AppShell() {
       <a href="#main" className="skip-link">{m.nav.skip}</a>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-line bg-white px-4 py-5 lg:flex">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-72 flex-col border-e border-line bg-white px-4 py-5 lg:flex">
         <div className="px-2"><Logo /></div>
         <nav aria-label={m.nav.mainNav} className="mt-8 grid gap-1">
           {PRIMARY_NAV.map((item) => (
@@ -104,7 +104,7 @@ export function AppShell() {
         <div className="mt-auto pt-4"><EmergencyBox /></div>
       </aside>
 
-      <div className="lg:pl-72">
+      <div className="lg:ps-72">
         {/* Header */}
         <header className="sticky top-0 z-20 border-b border-line bg-ivory/95 backdrop-blur supports-[backdrop-filter]:bg-ivory/85">
           <div className="mx-auto flex h-18 max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -156,7 +156,7 @@ export function AppShell() {
                           <item.icon className="size-6" aria-hidden />
                         </span>
                       )}
-                      <span className="text-center">{item.label(m)}</span>
+                      <span className="nav-label text-center">{item.label(m)}</span>
                     </>
                   )}
                 </NavLink>

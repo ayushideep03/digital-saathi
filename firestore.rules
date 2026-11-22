@@ -17,7 +17,7 @@ service cloud.firestore {
     function isStaff() { return isAdmin() || isVolunteer(); }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
-    function isLang(v) { return v in ['en', 'hi', 'hinglish']; }
+    function isLang(v) { return v in ['en', 'hi', 'hinglish', 'ur', 'gbm']; }
 
     // ---- users ----
     match /users/{uid} {

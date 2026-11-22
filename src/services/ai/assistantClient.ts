@@ -9,7 +9,7 @@ export interface AssistantResult extends AssistantAnswer { offline?: boolean }
 
 function localLang(question: string, uiLang: Lang): Lang {
   const d = detectLanguage(question);
-  return d === 'hi' && uiLang === 'hinglish' ? 'hinglish' : d;
+  return d === 'hi' && (uiLang === 'hinglish' || uiLang === 'gbm') ? uiLang : d;
 }
 
 /**

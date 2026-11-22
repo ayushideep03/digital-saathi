@@ -25,7 +25,7 @@ export default function ModulePage() {
         <PageHeader title={m.modules[mod].name} desc={m.modules[mod].desc} />
       </div>
 
-      <ol className="relative space-y-3 before:absolute before:bottom-6 before:left-[1.4rem] before:top-6 before:w-0.5 before:bg-line sm:before:left-[1.65rem]">
+      <ol className="relative space-y-3 before:absolute before:bottom-6 before:start-[1.4rem] before:top-6 before:w-0.5 before:bg-line sm:before:start-[1.65rem]">
         {lessons.map((l, i) => {
           const p = byLesson.get(l.id);
           const status = p?.completionStatus === 'completed' ? 'completed' : p ? 'inProgress' : 'notStarted';

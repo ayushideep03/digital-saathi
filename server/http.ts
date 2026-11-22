@@ -35,7 +35,7 @@ export async function readJson(req: Request, maxBytes = 8_000): Promise<unknown>
   return JSON.parse(text);
 }
 
-export const LANGS = ['en', 'hi', 'hinglish'] as const;
+export const LANGS = ['en', 'hi', 'hinglish', 'ur', 'gbm'] as const;
 export function isLang(v: unknown): v is (typeof LANGS)[number] {
   return typeof v === 'string' && (LANGS as readonly string[]).includes(v);
 }

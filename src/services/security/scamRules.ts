@@ -39,6 +39,7 @@ const RULES: Rule[] = [
       /\b(urgent(ly)?|immediately|right now|within \d+\s*(hours?|hrs?|minutes?|mins?)|today only|last chance|expires? (today|soon)|act now|asap|final (notice|warning))\b/i,
       /\b(turant|jaldi|abhi ke abhi|aaj hi|fauran)\b/i,
       /(तुरंत|जल्दी|अभी|आज ही|फ़ौरन|फौरन)/,
+      /(فوراً|فورا|جلدی|ابھی|آج ہی)/,
     ],
   },
   {
@@ -46,27 +47,31 @@ const RULES: Rule[] = [
       /\b(will be (blocked|suspended|deactivated|closed|disconnected|cancelled)|account (blocked|suspended|frozen)|legal action|arrest(ed)?|warrant|police case|fir\b|penalty|fine of|court|cbi|customs (seized|department)|narcotics|money laundering|digital arrest)\b/i,
       /\b(band ho jayega|block ho jayega|giraftar|giraftaar|police aa(yegi|egi)|case darj|jail)\b/i,
       /(बंद हो जाएगा|ब्लॉक हो जाएगा|गिरफ्तार|गिरफ़्तार|पुलिस|केस दर्ज|जेल|वारंट|जुर्माना)/,
+      /(بند ہو جائے گا|بلاک ہو جائے گا|گرفتار|پولیس|مقدمہ|جیل|وارنٹ|جرمانہ)/,
     ],
   },
   {
     id: 'otp', weight: 4, patterns: [
       /\b(share|send|tell|provide|give|forward|read out|enter)\b[^.\n]{0,30}\b(otp|one[- ]time password|verification code|code)\b/i,
       /\b(otp|verification code)\b[^.\n]{0,30}\b(share|send|tell|provide|give|forward|bata(o|iye|yen)?|bhej(o|iye|en)?)\b/i,
-      /(ओटीपी|otp|कोड)[^।\n]{0,30}(बताएं|बताइए|बताओ|भेजें|भेजो|शेयर)/i,
+      /(ओटीपी|otp|कोड)[^।\n]{0,30}(बताएं|बताइए|बताओ|भेजें|भेजो|शेयर|बतावा|भेजा)/i,
+      /(او ٹی پی|اوٹی پی|کوڈ)[^۔\n]{0,30}(بتائیں|بتاؤ|بھیجیں|بھیجو|شیئر)/,
     ],
   },
   {
     id: 'pin', weight: 4, patterns: [
       /\b(share|send|tell|provide|give|enter|type)\b[^.\n]{0,30}\b(upi pin|atm pin|pin|cvv|password|mpin|net ?banking)\b/i,
       /\b(upi pin|atm pin|mpin|cvv)\b[^.\n]{0,30}\b(share|send|tell|bata(o|iye)?|bhej(o|iye)?|daal(o|iye|ein))\b/i,
-      /(पिन|पासवर्ड|सीवीवी)[^।\n]{0,30}(बताएं|बताइए|बताओ|भेजें|डालें|शेयर)/,
+      /(पिन|पासवर्ड|सीवीवी)[^।\n]{0,30}(बताएं|बताइए|बताओ|भेजें|डालें|शेयर|बतावा)/,
+      /(پن|پاس ورڈ|سی وی وی)[^۔\n]{0,30}(بتائیں|بتاؤ|بھیجیں|ڈالیں|شیئر)/,
     ],
   },
   {
     id: 'payment', weight: 2, patterns: [
       /\b(pay|payment|transfer|deposit|send money|processing fee|registration fee|security deposit|refundable|charges?|rs\.?\s?\d+|₹\s?\d+|inr\s?\d+)\b/i,
       /\b(paise (bhej|de|jama)|fee (bhar|jama)|payment kar)\b/i,
-      /(भुगतान|पैसे भेज|फीस|शुल्क|जमा कर)/,
+      /(भुगतान|पैसे भेज|पैसा भेजा|फीस|शुल्क|जमा कर)/,
+      /(ادائیگی|پیسے بھیج|فیس|رقم جمع)/,
     ],
   },
   {
@@ -81,6 +86,7 @@ const RULES: Rule[] = [
     id: 'impersonation', weight: 1, patterns: [
       /\b(bank|sbi|hdfc|icici|axis|pnb|bank of baroda|rbi|npci|paytm|phonepe|google pay|gpay|customer care|helpdesk|support team|income tax|electricity (board|department)|bijli|courier|fedex|dhl|india post|trai|telecom|police|cyber cell|cbi|customs|uidai|aadhaar|epfo|government of india)\b/i,
       /(बैंक|बिजली विभाग|पुलिस|आयकर|कस्टमर केयर|सरकार|आधार)/,
+      /(بینک|بجلی|پولیس|انکم ٹیکس|کسٹمر کیئر|سرکار|آدھار)/,
     ],
   },
   {
@@ -88,6 +94,7 @@ const RULES: Rule[] = [
       /\b(you (have )?won|winner|lottery|lucky draw|prize|jackpot|free gift|reward points? (expir|redeem)|cashback of|guaranteed (returns?|profit|income)|double your money|earn (rs\.?|₹)?\s?\d+[\d,]*\s*(per|a|daily|\/)\s*(day|daily|week)|work from home|part[- ]time job|like (videos|youtube)|investment (plan|scheme) with)\b/i,
       /\b(inaam|lottery lagi|jeet(a|e) hai|ghar baithe kamai|paisa double)\b/i,
       /(इनाम|लॉटरी|जीत|ईनाम|घर बैठे कमाई|पैसा डबल|मुफ़्त|मुफ्त उपहार)/,
+      /(انعام|لاٹری|جیت|گھر بیٹھے کمائی|پیسہ ڈبل|مفت)/,
     ],
   },
   {
@@ -100,13 +107,15 @@ const RULES: Rule[] = [
     id: 'kyc', weight: 3, patterns: [
       /\b(kyc|re-?kyc|pan (card )?(update|link)|aadhaar (update|link)|verify your (account|details|identity)|update your (account|details|pan)|account verification|reactivate)\b/i,
       /(केवाईसी|खाता अपडेट|पैन अपडेट|अकाउंट वेरिफाई)/,
+      /(کے وائی سی|کھاتہ اپڈیٹ|اکاؤنٹ ویریفائی)/,
     ],
   },
   {
     id: 'secrecy', weight: 3, patterns: [
       /\b(do not tell|don'?t tell|keep (this|it) (secret|confidential)|do not inform|don'?t inform|without telling)\b[^.\n]{0,40}/i,
       /\b(kisi ko mat batana|kisi ko na batayein|gupt rakhein)\b/i,
-      /(किसी को मत बताना|किसी को न बताएं|गुप्त रखें)/,
+      /(किसी को मत बताना|किसी को न बताएं|गुप्त रखें|कै थैं नी बतावा)/,
+      /(کسی کو مت بتانا|کسی کو نہ بتائیں|راز رکھیں)/,
     ],
   },
   {
@@ -234,12 +243,20 @@ const HINGLISH_WORDS = new Set([
   'gayi', 'tha', 'thi', 'aur', 'ya', 'bhi', 'kuch', 'sab', 'apna', 'apne', 'wala', 'wali', 'haan', 'ji', 'kar', 'lagao', 'dekhe',
 ]);
 
-/** Detects Hindi (Devanagari), Hinglish (romanised Hindi) or English. */
-export function detectLanguage(text: string): 'hi' | 'hinglish' | 'en' {
+/** Common Garhwali words that are absent or rare in standard Hindi. */
+const GARHWALI_WORDS = ['छौं', 'छन', 'छयो', 'नी', 'क्य', 'कनै', 'मेरु', 'तुमरु', 'थैं', 'चांदा', 'चांदु', 'करणु', 'भेजण', 'सिखण', 'जाणु', 'चलणु', 'बतावा', 'खोला', 'अर', 'वेकु', 'कख', 'किलै', 'मि', 'करूं'];
+
+/** Detects Urdu (Arabic script), Hindi or Garhwali (Devanagari), Hinglish (romanised Hindi) or English. */
+export function detectLanguage(text: string): 'hi' | 'hinglish' | 'en' | 'ur' | 'gbm' {
   const letters = text.replace(/[^\p{L}]/gu, '');
   if (!letters) return 'en';
+  const arab = (text.match(/[؀-ۿݐ-ݿ]/g) ?? []).length;
+  if (arab / letters.length > 0.3) return 'ur';
   const deva = (text.match(/[ऀ-ॿ]/g) ?? []).length;
-  if (deva / letters.length > 0.3) return 'hi';
+  if (deva / letters.length > 0.3) {
+    const words = text.split(/[\s,.!?।]+/);
+    return words.filter((w) => GARHWALI_WORDS.includes(w)).length >= 2 ? 'gbm' : 'hi';
+  }
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
   const hits = words.filter((w) => HINGLISH_WORDS.has(w)).length;
   if (hits >= 2 || (words.length > 0 && hits / words.length >= 0.25)) return 'hinglish';

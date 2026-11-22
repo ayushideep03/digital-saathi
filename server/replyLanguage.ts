@@ -7,6 +7,7 @@ import type { Lang } from '../src/types/content.js';
  */
 export function replyLanguage(question: string, uiLang: Lang): Lang {
   const detected = detectLanguage(question);
-  if (detected === 'hi' && uiLang === 'hinglish') return 'hinglish';
+  // Devanagari input from a Hinglish or Garhwali user: answer in their chosen language.
+  if (detected === 'hi' && (uiLang === 'hinglish' || uiLang === 'gbm')) return uiLang;
   return detected;
 }

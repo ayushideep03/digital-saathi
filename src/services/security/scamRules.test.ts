@@ -32,6 +32,12 @@ describe('analyzeMessage', () => {
     expect(analyzeMessage('Aapki lottery lagi hai, paise bhejo turant').signals.length).toBeGreaterThan(1);
   });
 
+  it('understands Urdu', () => {
+    const r = analyzeMessage('آپ کا بینک اکاؤنٹ آج بند ہو جائے گا، فوراً او ٹی پی بتائیں');
+    expect(r.level).toBe('high');
+    expect(r.signals.map((s) => s.id)).toEqual(expect.arrayContaining(['urgency', 'threat', 'otp']));
+  });
+
   it('returns no warning signs for an ordinary family message', () => {
     const r = analyzeMessage('Papa, I will reach home by 7 pm. Please keep the gate open.');
     expect(r.level).toBe('none');
@@ -55,6 +61,8 @@ describe('helpers', () => {
     expect(detectLanguage('मुझे फोटो भेजना है')).toBe('hi');
     expect(detectLanguage('Mere phone mein internet nahi chal raha')).toBe('hinglish');
     expect(detectLanguage('How do I identify a fake bank call?')).toBe('en');
+    expect(detectLanguage('مجھے واٹس ایپ پر تصویر بھیجنا سکھائیں')).toBe('ur');
+    expect(detectLanguage('मेरु फोन मा इंटरनेट नी चलणु, क्य करूं?')).toBe('gbm');
   });
   it('detects secrets and redacts numbers', () => {
     expect(containsSensitiveData('my otp is 482913')).toBe(true);

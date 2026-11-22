@@ -2,7 +2,7 @@
  * Shared content types for Digital Saathi.
  * Every user-facing string is stored in all three supported languages.
  */
-export type Lang = 'en' | 'hi' | 'hinglish';
+export type Lang = 'en' | 'hi' | 'hinglish' | 'ur' | 'gbm';
 
 /** A string translated into each supported language. */
 export type L10n = Record<Lang, string>;

@@ -18,8 +18,8 @@ export function Logo() {
     <Link to="/" className="flex items-center gap-3 rounded-md" aria-label={`${m.common.appName} — ${m.nav.home}`}>
       <LogoMark />
       <span className="leading-tight">
-        <span className="block text-[1.1875rem] font-extrabold tracking-tight text-navy">Digital Saathi</span>
-        <span className="block text-[0.8125rem] font-semibold text-muted">डिजिटल साथी</span>
+        <span lang="en" dir="ltr" className="block text-[1.1875rem] font-extrabold tracking-tight text-navy">Digital Saathi</span>
+        <span lang="hi" className="block text-[0.8125rem] font-semibold text-muted">डिजिटल साथी</span>
       </span>
     </Link>
   );

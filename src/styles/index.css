@@ -28,6 +28,7 @@
 
   --font-sans: "Manrope", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --font-deva: "Noto Sans Devanagari", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Manrope", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -67,11 +68,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Hindi needs a little more line height for matras. */
-html[lang="hi"] body, [lang="hi"] { font-family: var(--font-deva); line-height: 1.75; }
-
 h1, h2, h3 { color: var(--color-navy); letter-spacing: -0.01em; line-height: 1.25; }
-[lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3 { letter-spacing: 0; line-height: 1.45; }
+
+/* Devanagari (Hindi, Garhwali) needs more line height for matras. */
+html[data-script="deva"] body, [lang="hi"], [lang="gbm"] { font-family: var(--font-deva); line-height: 1.75; }
+html[data-script="deva"] :is(h1, h2, h3), :is([lang="hi"], [lang="gbm"]) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.45; }
+
+/* Urdu Nastaliq is tall and sloped: generous line height, no letter spacing. */
+html[data-script="arab"] body, [lang="ur"] { font-family: var(--font-urdu); line-height: 2.2; }
+html[data-script="arab"] :is(h1, h2, h3), [lang="ur"] :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.9; }
+html[data-script="arab"] :is(input, textarea, select, button) { font-family: var(--font-urdu); }
 
 }
 
@@ -108,9 +114,16 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 .eyebrow {
   font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-teal);
 }
-[lang="hi"] .eyebrow { letter-spacing: 0; text-transform: none; font-size: 0.9375rem; }
+html:not([data-script="latin"]) .eyebrow, :is([lang="hi"], [lang="gbm"], [lang="ur"]) .eyebrow { letter-spacing: 0; text-transform: none; font-size: 0.9375rem; }
 
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 
 /* Headings receive programmatic focus on navigation (for screen readers); no ring needed. */
 main h1[tabindex="-1"]:focus { outline: none; }
+
+/* Right-to-left (Urdu): mirror directional arrows. */
+[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left) { transform: scaleX(-1); }
+
+/* Latin text embedded in Urdu/Devanagari pages (brand name, English labels) keeps the Latin font. */
+[lang="en"], [lang="en-IN"] { font-family: var(--font-sans); }
+html[data-script="arab"] .nav-label { line-height: 1.6; font-size: 0.75rem; white-space: nowrap; }

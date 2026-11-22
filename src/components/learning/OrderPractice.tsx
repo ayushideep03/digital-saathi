@@ -51,7 +51,7 @@ export function OrderPractice({ steps, onSolved }: { steps: LessonStep[]; onSolv
                 disabled={pos >= 0 || complete}
                 aria-label={pos >= 0 ? `${pos + 1}: ${item.text}` : item.text}
                 className={cn(
-                  'flex min-h-14 w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors',
+                  'flex min-h-14 w-full items-center gap-3 rounded-md border px-4 py-3 text-start transition-colors',
                   pos >= 0 ? 'border-teal bg-teal-50' : 'border-sand-300 bg-white hover:border-navy/40',
                   complete && !correct && pos >= 0 && picked[pos] !== pos && 'border-danger/50 bg-danger-50',
                 )}

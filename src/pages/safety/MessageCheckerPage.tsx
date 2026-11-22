@@ -4,7 +4,7 @@ import { ArrowLeft, ClipboardPaste, Link2, Loader2, ShieldAlert, ShieldQuestion,
 import { useLang } from '@/context/LanguageContext';
 import { useOnline } from '@/hooks/useOnline';
 import { analyzeMessage, type AnalysisResult, type RiskLevel } from '@/services/security/scamRules';
-import { messages, LANGS } from '@/services/translation';
+import { messages, LANGS, langProps } from '@/services/translation';
 import type { Lang } from '@/types/content';
 import { Button } from '@/components/ui/button';
 import { Notice, PageHeader, inputClass } from '@/components/ui/misc';
@@ -72,7 +72,6 @@ export default function MessageCheckerPage() {
   };
 
   const rm = result ? messages[result.lang] : m;
-  const rl = result?.lang === 'hi' ? 'hi' : undefined;
   const ruleExplanation = result
     ? [rm.checker.riskDesc[result.r.level], ...result.r.signals.slice(0, 3).map((s) => rm.checker.signals[s.id].why)].join(' ')
     : '';
@@ -106,7 +105,7 @@ export default function MessageCheckerPage() {
           <p className="mt-2 text-muted">{m.scams.exampleNote}</p>
           <ul className="mt-2 grid gap-2">
             {SAMPLES.map((s, i) => (
-              <li key={i}><button type="button" onClick={() => { setText(s); setError(''); }} className="w-full rounded-md border border-sand-300 bg-ivory p-3 text-left hover:border-navy/40">{s}</button></li>
+              <li key={i}><button type="button" onClick={() => { setText(s); setError(''); }} className="w-full rounded-md border border-sand-300 bg-ivory p-3 text-start hover:border-navy/40">{s}</button></li>
             ))}
           </ul>
         </details>
@@ -117,7 +116,7 @@ export default function MessageCheckerPage() {
             {LANGS.map((l) => (
               <label key={l} className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 font-semibold', explainLang === l ? 'border-navy bg-navy text-white' : 'border-sand-300 bg-white text-navy')}>
                 <input type="radio" name="explain" className="sr-only" checked={explainLang === l} onChange={() => setExplainLang(l)} />
-                <span lang={l === 'hi' ? 'hi' : undefined}>{m.langNames[l]}</span>
+                <span {...langProps(l)}>{m.langNames[l]}</span>
               </label>
             ))}
           </div>
@@ -126,7 +125,7 @@ export default function MessageCheckerPage() {
       </form>
 
       {result && (
-        <section ref={resultRef} tabIndex={-1} aria-labelledby="result-title" className="mt-8 space-y-6 focus:outline-none" lang={rl}>
+        <section ref={resultRef} tabIndex={-1} aria-labelledby="result-title" className="mt-8 space-y-6 focus:outline-none" {...(result ? langProps(result.lang) : {})}>
           <h2 id="result-title" className="text-[1.5rem] font-bold">{rm.checker.resultTitle}</h2>
           {(() => {
             const st = RISK_STYLE[result.r.level];
@@ -202,7 +201,7 @@ export default function MessageCheckerPage() {
 
           <div className="rounded-lg border border-line bg-white p-5">
             <h3 className="mb-3 text-[1.1875rem] font-bold">{rm.checker.verifyTitle}</h3>
-            <ol className="list-decimal space-y-2 pl-6">{rm.checker.verifySteps.map((s) => <li key={s}>{s}</li>)}</ol>
+            <ol className="list-decimal space-y-2 ps-6">{rm.checker.verifySteps.map((s) => <li key={s}>{s}</li>)}</ol>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild variant="danger" size="sm"><a href="tel:1930">{m.emergency.call}</a></Button>
               <Button asChild variant="secondary" size="sm"><Link to="/safe/emergency">{m.emergency.stepsTitle}</Link></Button>

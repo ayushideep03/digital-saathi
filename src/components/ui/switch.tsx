@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 export function Switch({ className, ...props }: SwitchPrimitive.SwitchProps) {
   return (
     <SwitchPrimitive.Root
+      dir="ltr"
       className={cn(
         'relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-sand-300 transition-colors data-[state=checked]:bg-teal',
         className,

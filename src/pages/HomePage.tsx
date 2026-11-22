@@ -147,7 +147,7 @@ export default function HomePage() {
           ))}
         </div>
         <Link to="/safe/emergency" className="mt-3 flex min-h-14 items-center gap-3 rounded-md bg-danger-50 px-4 py-3 font-bold text-danger hover:bg-danger/10">
-          <PhoneCall className="size-5" aria-hidden /> {m.home.emergencyStrip} <ChevronRight className="ml-auto size-5" aria-hidden />
+          <PhoneCall className="size-5" aria-hidden /> {m.home.emergencyStrip} <ChevronRight className="ms-auto size-5" aria-hidden />
         </Link>
       </section>
 

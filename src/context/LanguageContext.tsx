@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { L10n, Lang } from '@/types/content';
-import { messages, LANGS } from '@/services/translation';
+import { messages, LANGS, langTag, langDir, langScript } from '@/services/translation';
 import type { Messages } from '@/locales/en';
 import { fmt, readStore, writeStore } from '@/lib/utils';
 
@@ -30,8 +30,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Devanagari gets lang="hi" (font + line height); Hinglish is Hindi in Latin script.
-    document.documentElement.lang = lang === 'hi' ? 'hi' : lang === 'hinglish' ? 'hi-Latn' : 'en-IN';
+    // lang drives screen-reader pronunciation; dir flips the layout for Urdu;
+    // data-script picks the font (Latin, Devanagari or Nastaliq).
+    const root = document.documentElement;
+    root.lang = langTag[lang];
+    root.dir = langDir[lang];
+    root.dataset.script = langScript[lang];
   }, [lang]);
 
   const value = useMemo<LanguageValue>(

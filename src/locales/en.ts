@@ -58,7 +58,7 @@ const en = {
     accessibility: 'Text size and display',
     more: 'More',
   },
-  langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish' },
+  langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
   home: {
     greeting: 'Namaste! What would you like to learn today?',
     subtitle: 'Your friendly guide to using technology confidently and safely.',
@@ -94,7 +94,7 @@ const en = {
   },
   assistant: {
     title: 'Ask Digital Saathi',
-    desc: 'Speak or type your question in Hindi, English or Hinglish.',
+    desc: 'Speak or type your question in Hindi, English, Hinglish, Urdu or Garhwali.',
     tapToSpeak: 'Tap to speak',
     listening: 'Listening… speak now',
     processing: 'Finding the answer…',
@@ -390,7 +390,7 @@ const en = {
   settings: {
     title: 'Settings',
     language: 'Language',
-    languageNote: 'More languages such as Urdu, Garhwali and Punjabi will be added after testing with local speakers.',
+    languageNote: 'You can use Digital Saathi in English, Hindi, Hinglish, Urdu and Garhwali. Voice for Garhwali uses a Hindi voice.',
     textSize: 'Text size',
     sizes: { normal: 'Normal', large: 'Large', larger: 'Larger', largest: 'Largest' },
     preview: 'Preview: This is how text will look.',
@@ -513,7 +513,7 @@ const en = {
     title: 'Demo guide',
     intro: 'This guide helps evaluators try every feature. The app uses fictional sample data and clearly labels simulated AI answers.',
     items: [
-      { t: 'Change the language', d: 'Use the language button at the top to switch between English, हिन्दी and Hinglish.' },
+      { t: 'Change the language', d: 'Use the language button at the top to switch between English, हिन्दी, Hinglish, اردو and गढ़वाली.' },
       { t: 'Ask by voice', d: 'Open Ask Saathi and tap the microphone. Works in Chrome and Edge with microphone permission.' },
       { t: 'Ask by typing', d: 'Type a question such as “Mere phone mein internet nahi chal raha”.' },
       { t: 'Take a lesson', d: 'Open Learn, choose a topic and complete a lesson with practice and quiz.' },

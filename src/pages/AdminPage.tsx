@@ -52,7 +52,7 @@ function Bars({ data, labels }: { data: Record<string, number>; labels: Record<s
       <tbody>
         {entries.map(([k, label]) => (
           <tr key={k}>
-            <th scope="row" className="w-2/5 py-1.5 pr-3 text-left font-semibold text-navy">{label}</th>
+            <th scope="row" className="w-2/5 py-1.5 pe-3 text-start font-semibold text-navy">{label}</th>
             <td className="py-1.5">
               <div className="flex items-center gap-2">
                 <div className="h-3 rounded-full bg-teal" style={{ width: `${((data[k] ?? 0) / max) * 100}%`, minWidth: data[k] ? 6 : 0 }} aria-hidden />
@@ -140,14 +140,14 @@ export default function AdminPage() {
       <section aria-labelledby="req-table" className="mt-12">
         <SectionTitle id="req-table">{m.admin.requestsTitle}</SectionTitle>
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
-          <table className="w-full min-w-[640px] text-left text-base">
+          <table className="w-full min-w-[640px] text-start text-base">
             <thead className="border-b border-line bg-ivory text-[0.9375rem] text-muted">
               <tr><th className="p-3">{m.admin.request}</th><th className="p-3">{m.admin.category}</th><th className="p-3">{m.admin.status}</th><th className="p-3">{m.admin.volunteer}</th><th className="p-3">{m.admin.date}</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {filtered.slice(0, 40).map((r) => (
                 <tr key={r.requestId}>
-                  <td className="p-3 font-mono text-[0.875rem]">{r.requestId.slice(0, 10)}{r.type === 'workshop' && <Badge tone="navy" className="ml-2">{m.volunteer.workshop}</Badge>}</td>
+                  <td className="p-3 font-mono text-[0.875rem]">{r.requestId.slice(0, 10)}{r.type === 'workshop' && <Badge tone="navy" className="ms-2">{m.volunteer.workshop}</Badge>}</td>
                   <td className="p-3">{m.help.categories[r.category]}</td>
                   <td className="p-3"><Badge tone={STATUS_TONE[r.status]}>{m.help.status[r.status]}</Badge></td>
                   <td className="p-3">
@@ -173,7 +173,7 @@ export default function AdminPage() {
       <section aria-labelledby="ws-table" className="mt-12">
         <SectionTitle id="ws-table">{m.admin.workshopsTitle}</SectionTitle>
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
-          <table className="w-full min-w-[640px] text-left text-base">
+          <table className="w-full min-w-[640px] text-start text-base">
             <thead className="border-b border-line bg-ivory text-[0.9375rem] text-muted">
               <tr><th className="p-3">{m.admin.date}</th><th className="p-3">{m.admin.location}</th><th className="p-3">{m.admin.attendance}</th><th className="p-3">{m.admin.preScore}</th><th className="p-3">{m.admin.postScore}</th><th className="p-3">{m.admin.feedback}</th></tr>
             </thead>
@@ -184,7 +184,7 @@ export default function AdminPage() {
                   <td className="p-3">{w.location}</td>
                   <td className="p-3 font-bold">{w.attendanceCount}</td>
                   <td className="p-3">{w.preScoreAvg ?? '—'}%</td>
-                  <td className="p-3">{w.postScoreAvg ?? '—'}%{w.preScoreAvg != null && w.postScoreAvg != null && <span className="ml-2 font-bold text-success">+{w.postScoreAvg - w.preScoreAvg}</span>}</td>
+                  <td className="p-3">{w.postScoreAvg ?? '—'}%{w.preScoreAvg != null && w.postScoreAvg != null && <span className="ms-2 font-bold text-success">+{w.postScoreAvg - w.preScoreAvg}</span>}</td>
                   <td className="p-3 text-muted">{w.feedbackSummary}</td>
                 </tr>
               ))}

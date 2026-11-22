@@ -70,7 +70,7 @@ function RequestItem({ r, myId, isAdmin }: { r: HelpRequest; myId: string; isAdm
         <Badge tone={STATUS_TONE[r.status]}>{m.help.status[r.status]}</Badge>
         <Badge tone="info">{m.help.categories[r.category]}</Badge>
         {r.type === 'workshop' && <Badge tone="navy">{m.volunteer.workshop}{r.workshop ? ` · ${m.volunteer.people.replace('{n}', String(r.workshop.size))}` : ''}</Badge>}
-        <span className="ml-auto text-[0.9375rem] text-muted">{m.volunteer.created}: {formatDate(r.createdAt, lang)}</span>
+        <span className="ms-auto text-[0.9375rem] text-muted">{m.volunteer.created}: {formatDate(r.createdAt, lang)}</span>
       </div>
       <p className="mt-3 text-[1.125rem]">{r.description}</p>
       {r.workshop && <p className="mt-1 text-base text-muted">{r.workshop.place}</p>}
@@ -138,7 +138,7 @@ export default function VolunteerPage() {
         {(Object.keys(lists) as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} aria-controls={`panel-${t}`} id={`tab-${t}`} onClick={() => setTab(t)}
             className={cn('min-h-12 rounded-full border px-5 font-semibold', tab === t ? 'border-navy bg-navy text-white' : 'border-sand-300 bg-white text-navy')}>
-            {m.volunteer.tabs[t]} <span className="ml-1 opacity-75">({lists[t].length})</span>
+            {m.volunteer.tabs[t]} <span className="ms-1 opacity-75">({lists[t].length})</span>
           </button>
         ))}
       </div>
