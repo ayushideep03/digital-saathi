@@ -2,7 +2,7 @@
 
 **Tap. Speak. Learn. Stay Safe.**
 
-Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety web app for senior citizens and first-time smartphone users in Roorkee, Uttarakhand. It works in **English, हिन्दी and Hinglish**, explains things step by step, reads answers aloud, helps people spot scams, and connects learners with student volunteers.
+Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety web app for senior citizens and first-time smartphone users in Roorkee, Uttarakhand. It works in **English, हिन्दी, Hinglish, اردو (Urdu) and गढ़वाली (Garhwali)**, explains things step by step, reads answers aloud, helps people spot scams, and connects learners with student volunteers.
 
 > The whole site is password-protected (default password **2029**; see [Password protection](#password-protection)).
 
@@ -12,7 +12,7 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 
 | Area | What it does |
 |---|---|
-| **Ask Digital Saathi** (`/ask`) | Tap-to-speak (Web Speech API) or type. Detects Hindi / Hinglish / English, answers with numbered steps, reads the answer aloud (SpeechSynthesis) with replay/stop, links the matching lesson, and keeps the conversation. Blocks and masks questions that contain an OTP, PIN, card or Aadhaar number. |
+| **Ask Digital Saathi** (`/ask`) | Tap-to-speak (Web Speech API) or type. Detects Hindi / Hinglish / English / Urdu / Garhwali, answers with numbered steps, reads the answer aloud (SpeechSynthesis) with replay/stop, links the matching lesson, and keeps the conversation. Blocks and masks questions that contain an OTP, PIN, card or Aadhaar number. |
 | **Learning centre** (`/learn`) | 6 modules, 35 lessons. Each has an intro, difficulty, duration, step-by-step instructions with illustrations, audio, an ordering practice activity, a “try it on your phone” task, a 2-question quiz and completion status. |
 | **Stay Safe Online** (`/safe`) | Suspicious-message checker, 10 scam explainers, 6 interactive scam-simulator situations, and an emergency page (1930, cybercrime.gov.in, Chakshu). |
 | **Message checker** (`/safe/check`) | Rule-based analysis that runs on the device (works offline) for urgency, threats, OTP/PIN requests, payment/“scan to receive” tricks, impersonation, unrealistic offers, remote-access apps, KYC, secrecy and suspicious links (links are **never opened**). Four risk levels; never says “safe”. Optional plain-language AI explanation in the chosen language. |
@@ -20,6 +20,7 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 | **Volunteer desk** (`/volunteer`) | Open / assigned / resolved requests, take a request, mark in progress / resolved, completion notes, contact details visible only once assigned, and **practical assessment** recording. |
 | **Digital Independence Tracker** (`/progress`) | Lessons completed, quiz average, 8 practical skills with four levels (not started → lesson completed → practised → **shown independently**). Only a volunteer’s practical assessment can mark a skill as shown independently. Weekly activity chart, progress by topic, recent quizzes. No leaderboards. |
 | **Admin dashboard** (`/admin`) | Aggregate metrics (learners, volunteers, sessions, lessons, requests, resolved, workshop attendance, pre/post score improvement), date and category filters, requests by category/status, assignment of requests to volunteers, workshop table, and **anonymised CSV export** (hashed IDs, no names, numbers or free text). |
+| **Languages** | Five languages across the whole app — interface, all lessons and quizzes, scam guides, simulator, tips and the offline assistant guide. Urdu switches the layout to right-to-left with the Noto Nastaliq Urdu font; Hindi and Garhwali use Noto Sans Devanagari. Voice input/output uses `ur-IN` for Urdu and Hindi voices for Garhwali (no browser has a Garhwali speech engine). |
 | **Accessibility** | 48px+ targets, four text sizes, high-contrast mode, reduced motion (app setting + OS), skip link, visible focus rings, screen-reader labels, headings focused on navigation, text labels on every icon, slow/normal speech rate. |
 | **PWA / offline** | Installable; the service worker precaches the app shell and **all lessons, quizzes, illustrations and safety guides**. Offline banner; the AI is clearly marked as needing internet and falls back to the labelled built-in guide. |
 | **Demo mode** (`/demo`) | Runs with fictional sample data when no backend is configured; role switcher (learner / volunteer / admin) in Settings; demo data and simulated AI answers are always labelled. |
@@ -208,5 +209,7 @@ See [Local setup](#local-setup), [Deploying to Vercel](#deploying-to-vercel) and
 - Admin statistics are computed in the browser from Firestore reads, which is fine for a community-scale programme. At larger scale, move this to a scheduled function.
 - The message checker uses rules and can miss new scam wording or flag genuine messages. The interface says this clearly and never declares a message safe.
 - Devices that already unlocked the site and installed the PWA can open cached pages offline without entering the password again.
-- Urdu, Garhwali and Punjabi are not included. The translation layer is ready for them once they are validated with native speakers (see `src/services/translation/index.ts`).
+- Urdu and Garhwali translations were written with AI assistance and have not been reviewed by native speakers. Garhwali has no standard spelling and varies between areas, so some words may differ from local usage.
+- Garhwali voice input and read-aloud use Hindi speech engines. Urdu voice works only if the device has an Urdu voice installed; otherwise the app says answers will be text only.
+- To add another language (such as Punjabi), see `src/services/translation/index.ts`. The compiler lists every string that still needs translating.
 - Lesson menu paths are written generically because Android phones differ, and the lessons say so.
