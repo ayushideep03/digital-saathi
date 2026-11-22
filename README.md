@@ -21,6 +21,9 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 | **Digital Independence Tracker** (`/progress`) | Lessons completed, quiz average, 8 practical skills with four levels (not started → lesson completed → practised → **shown independently**). Only a volunteer’s practical assessment can mark a skill as shown independently. Weekly activity chart, progress by topic, recent quizzes. No leaderboards. |
 | **Admin dashboard** (`/admin`) | Aggregate metrics (learners, volunteers, sessions, lessons, requests, resolved, workshop attendance, pre/post score improvement), date and category filters, requests by category/status, assignment of requests to volunteers, workshop table, and **anonymised CSV export** (hashed IDs, no names, numbers or free text). |
 | **Languages** | Five languages across the whole app — interface, all lessons and quizzes, scam guides, simulator, tips and the offline assistant guide. Urdu switches the layout to right-to-left with the Noto Nastaliq Urdu font; Hindi and Garhwali use Noto Sans Devanagari. Voice input/output uses `ur-IN` for Urdu and Hindi voices for Garhwali (no browser has a Garhwali speech engine). |
+| **Learn by Doing** (`/practice`) | Seven guided exercises on a pretend phone screen: paying a shop with UPI, spotting a fake "receive money" request, saving a contact, sending a WhatsApp message, installing the official app from the Play Store, making text bigger, and filling an online form. Each step is checked; a wrong tap gets a specific explanation and highlights the right spot. Payments are fully simulated with a clearly marked practice PIN — never a real PIN, OTP or password. Finishing marks the lesson as practised. |
+| **Personalised Learning Path** (`/path`) | A 12-question check-up (self-ratings, four knowledge checks that catch common misunderstandings, and goals). Gemini turns the answers into an ordered plan with a short reason for each lesson and an encouraging message in the learner's language; safety gaps always come first and lessons the learner can already do are skipped. Works offline with a rule-based plan. Retaking it shows the improvement over the first score. |
+| **Digital independence progress** | One percentage (70% lessons finished, 30% tasks practised) plus a status per area — Completed / Needs practice / In progress / Not started — on My Progress, the learning path and linked from Home. |
 | **Accessibility** | 48px+ targets, four text sizes, high-contrast mode, reduced motion (app setting + OS), skip link, visible focus rings, screen-reader labels, headings focused on navigation, text labels on every icon, slow/normal speech rate. |
 | **PWA / offline** | Installable; the service worker precaches the app shell and **all lessons, quizzes, illustrations and safety guides**. Offline banner; the AI is clearly marked as needing internet and falls back to the labelled built-in guide. |
 | **Demo mode** (`/demo`) | Runs with fictional sample data when no backend is configured; role switcher (learner / volunteer / admin) in Settings; demo data and simulated AI answers are always labelled. |
@@ -31,7 +34,8 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS 4, shadcn-style components (Radix primitives + CVA), Lucide icons, React Router 7
 - **Backend:** Vercel serverless functions (`/api`) + Vercel Routing Middleware (password gate)
-- **AI:** Anthropic Claude (`claude-opus-5-5`) via the official `@anthropic-ai/sdk`, server-side only, structured JSON output, refusal fallbacks
+- **AI:** Google Gemini (`gemini-3.5-flash-lite`, ~2 s answers) via `@google/genai`, with retries and a backup model; Anthropic Claude (`claude-opus-5-5`) supported as an alternative. Server-side only, structured JSON output, validated before use
+- **Voice:** ElevenLabs → Gemini text-to-speech → the phone's own voice, chosen automatically
 - **Data/auth:** Firebase Authentication + Cloud Firestore with role-based security rules (optional; demo mode uses on-device storage)
 - **Voice:** Web Speech API (recognition) + SpeechSynthesis, behind a replaceable interface (`src/services/speech`)
 - **PWA:** `vite-plugin-pwa` (Workbox)
@@ -95,7 +99,9 @@ npm run preview
 
 | Variable | Where | Required | Purpose |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | Server | No | Enables the AI assistant and AI message explanations. Without it, the app answers from the human-written built-in guide and labels answers “Simulated… (AI is not connected)”. |
+| `GEMINI_API_KEY` | Server | Recommended | Gemini for the assistant, message explanations, learning paths and natural voice. |
+| `ELEVENLABS_API_KEY` | Server | No | ElevenLabs natural voice (tried before Gemini voice). Free plans have a small monthly character quota; when it runs out the app switches voices automatically. |
+| `ANTHROPIC_API_KEY` | Server | No | Claude as an alternative AI when no Gemini key is set. Without any AI key the app answers from the human-written built-in guide and labels answers “Simulated… (AI is not connected)”. |
 | `SITE_PASSWORD` | Server | No | Site password. Defaults to `2029` when unset. |
 | `SITE_GATE_SECRET` | Server | Recommended | Long random string used to salt the unlock cookie. |
 | `VITE_FIREBASE_*` (6 values) | Client | No | Enables Firebase Auth + Firestore. Without them the app uses demo data. |
@@ -106,10 +112,10 @@ The Anthropic key and site password are only read on the server and are never in
 
 ## Password protection
 
-Every request — pages, JS/CSS assets, and API routes — goes through `middleware.ts` (Vercel Routing Middleware). Without a valid cookie, visitors get a small bilingual password page (HTTP 401); API calls get `{"error":"locked"}`.
+Every request — pages, JS/CSS assets, and API routes — goes through `middleware.ts` (Vercel Routing Middleware). **The password is asked on every page load and every refresh.** Entering it gives a one-time ticket for the next page load plus a session cookie for that open page's scripts and API calls. API calls without it get `{"error":"locked"}`.
 
 - The password is checked server-side by `/api/unlock` with a constant-time comparison, rate-limited to 10 attempts per 10 minutes per IP.
-- On success it sets an `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookie valid for 30 days, and redirects only to local paths.
+- On success it sets `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies and redirects only to local paths. Because every page load needs the password, the app cannot be *opened* offline; once open, lessons and safety guides keep working if the connection drops.
 - **To change the password:** set `SITE_PASSWORD` in Vercel → Project → Settings → Environment Variables and redeploy. Changing it signs everyone out.
 - **To remove protection later:** delete `middleware.ts` (and optionally `api/unlock.ts`).
 
@@ -208,7 +214,8 @@ See [Local setup](#local-setup), [Deploying to Vercel](#deploying-to-vercel) and
 - The in-memory rate limiter is per serverless instance. For strict limits, use a shared store such as Upstash Redis or Vercel KV.
 - Admin statistics are computed in the browser from Firestore reads, which is fine for a community-scale programme. At larger scale, move this to a scheduled function.
 - The message checker uses rules and can miss new scam wording or flag genuine messages. The interface says this clearly and never declares a message safe.
-- Devices that already unlocked the site and installed the PWA can open cached pages offline without entering the password again.
+- The site cannot be opened while offline, because it asks for the password on every load.
+- ElevenLabs free quota is small (10,000 characters a month); after that the Gemini voice is used. Gemini's free tier also has rate limits; the app retries, then uses a backup model, then the built-in guide or rules.
 - Urdu and Garhwali translations were written with AI assistance and have not been reviewed by native speakers. Garhwali has no standard spelling and varies between areas, so some words may differ from local usage.
 - Garhwali voice input and read-aloud use Hindi speech engines. Urdu voice works only if the device has an Urdu voice installed; otherwise the app says answers will be text only.
 - To add another language (such as Punjabi), see `src/services/translation/index.ts`. The compiler lists every string that still needs translating.
