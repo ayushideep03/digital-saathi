@@ -100,6 +100,21 @@ function loadVoices(timeoutMs = 1500): Promise<SpeechSynthesisVoice[]> {
 export class WebSpeechSynth implements SpeechSynth {
   private alive: SpeechSynthesisUtterance[] = [];
   private run = 0;
+  private unlocked = false;
+
+  /**
+   * iPhone only lets the page speak after it has spoken once inside a tap.
+   * Speaks a silent utterance; must be called synchronously from a tap.
+   */
+  unlock() {
+    if (this.unlocked || !this.supported) return;
+    this.unlocked = true;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    } catch { /* ignore */ }
+  }
 
   get supported() { return typeof window !== 'undefined' && 'speechSynthesis' in window; }
 

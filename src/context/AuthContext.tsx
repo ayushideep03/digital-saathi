@@ -1,3 +1,4 @@
+import { reloadTo } from '@/lib/relock';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isFirebaseConfigured } from '@/services/firebase/config';
 import { DEMO_ADMIN_ID, DEMO_LEARNER_ID, DEMO_VOLUNTEER_ID } from '@/services/data/localStore';
@@ -81,6 +82,7 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       const [{ getFirebase }, authMod] = await Promise.all([import('@/services/firebase/client'), import('firebase/auth')]);
       await authMod.signOut(getFirebase().auth);
+      reloadTo('/'); // full load: the site password is asked again after signing out
     },
   }), [state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

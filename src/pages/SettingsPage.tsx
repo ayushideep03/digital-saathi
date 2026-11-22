@@ -12,6 +12,7 @@ import type { Role } from '@/services/data/types';
 import { LanguageOptions } from '@/components/layout/LanguageSwitcher';
 import { TextSizeOptions, ToggleRow } from '@/components/layout/DisplaySettings';
 import { Button } from '@/components/ui/button';
+import { VoicePicker } from '@/components/voice/VoicePicker';
 import { ChoiceGroup, Notice, PageHeader, Panel, SectionTitle } from '@/components/ui/misc';
 
 function Status({ ok, label, m }: { ok: boolean | null; label: string; m: ReturnType<typeof useLang>['m'] }) {
@@ -64,6 +65,7 @@ export default function SettingsPage() {
               {supported && <Button variant="secondary" size="sm" className="mt-3" onClick={() => speak('test', m.settings.voiceTest)}><Volume2 className="size-4" aria-hidden /> {m.settings.testVoice}</Button>}
             </div>
           </Panel>
+          <div className="mt-4"><VoicePicker /></div>
         </section>
 
         {isDemo && (

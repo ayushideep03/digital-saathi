@@ -8,6 +8,8 @@ export interface Preferences {
   reduceMotion: boolean;
   voiceRate: 'slow' | 'normal';
   autoRead: boolean;
+  /** Chosen ElevenLabs voice id (undefined = the default voice). */
+  voiceId?: string;
 }
 
 const DEFAULTS: Preferences = { textSize: 'normal', highContrast: false, reduceMotion: false, voiceRate: 'normal', autoRead: true };

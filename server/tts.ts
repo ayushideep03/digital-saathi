@@ -30,8 +30,20 @@ function elevenModel(lang: Lang): string {
   return process.env.ELEVENLABS_MODEL_ID || 'eleven_flash_v2_5';
 }
 
-async function elevenLabs(text: string, lang: Lang, slow: boolean): Promise<{ audio: ArrayBuffer; type: string }> {
-  const voice = process.env.ELEVENLABS_VOICE_ID || ELEVEN_DEFAULT_VOICE;
+/** ElevenLabs voice ids are 20 letters/digits. */
+export function isVoiceId(v: unknown): v is string {
+  return typeof v === 'string' && /^[A-Za-z0-9]{16,32}$/.test(v);
+}
+
+export function defaultVoiceId(): string {
+  return process.env.ELEVENLABS_VOICE_ID || ELEVEN_DEFAULT_VOICE;
+}
+
+/** True while ElevenLabs is skipped because its monthly quota is used up. */
+export function elevenPaused(): boolean { return Date.now() < elevenPausedUntil; }
+
+async function elevenLabs(text: string, lang: Lang, slow: boolean, voiceId?: string): Promise<{ audio: ArrayBuffer; type: string }> {
+  const voice = voiceId || defaultVoiceId();
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY!, 'content-type': 'application/json', accept: 'audio/mpeg' },
@@ -56,7 +68,13 @@ async function elevenLabs(text: string, lang: Lang, slow: boolean): Promise<{ au
 
 /* ---------------- Gemini TTS ---------------- */
 
-const GEMINI_TTS_MODEL = () => process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+/**
+ * Each Gemini voice model has its own (small, on the free tier) per-minute
+ * allowance, so on a rate limit the next model is tried.
+ */
+const GEMINI_TTS_MODELS = () => (process.env.GEMINI_TTS_MODEL
+  ? [process.env.GEMINI_TTS_MODEL]
+  : ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']);
 const GEMINI_VOICE = () => process.env.GEMINI_TTS_VOICE || 'Kore';
 
 /** Gemini returns raw 16-bit PCM; wrap it in a WAV header so browsers can play it. */
@@ -73,8 +91,20 @@ function pcmToWav(pcm: Uint8Array, sampleRate: number): ArrayBuffer {
 }
 
 async function geminiTts(text: string, slow: boolean): Promise<{ audio: ArrayBuffer; type: string }> {
+  let last: unknown = new TtsError('failed', 'Gemini TTS failed');
+  for (const model of GEMINI_TTS_MODELS()) {
+    try { return await geminiTtsWith(model, text, slow); } catch (err) {
+      last = err;
+      // Try the next model on a rate limit or a model error; stop on a bad key.
+      if (err instanceof TtsError && err.code === 'auth') break;
+    }
+  }
+  throw last;
+}
+
+async function geminiTtsWith(model: string, text: string, slow: boolean): Promise<{ audio: ArrayBuffer; type: string }> {
   const style = slow ? 'Read this slowly, clearly and warmly for an older listener' : 'Read this clearly and warmly for an older listener';
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL()}:generateContent`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY!, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -84,7 +114,7 @@ async function geminiTts(text: string, slow: boolean): Promise<{ audio: ArrayBuf
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE() } } },
       },
     }),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(20_000),
   });
   if (res.status === 429) throw new TtsError('quota', 'Gemini TTS rate limit');
   if (res.status === 401 || res.status === 403) throw new TtsError('auth', 'Gemini key rejected');
@@ -99,10 +129,10 @@ async function geminiTts(text: string, slow: boolean): Promise<{ audio: ArrayBuf
 
 /* ---------------- Public ---------------- */
 
-export async function synthesize(text: string, lang: Lang, slow: boolean): Promise<{ audio: ArrayBuffer; type: string }> {
+export async function synthesize(text: string, lang: Lang, slow: boolean, voiceId?: string): Promise<{ audio: ArrayBuffer; type: string }> {
   let lastError: unknown = new TtsError('not_configured', 'No voice provider configured');
   if (process.env.ELEVENLABS_API_KEY && Date.now() > elevenPausedUntil) {
-    try { return await elevenLabs(text, lang, slow); } catch (err) { lastError = err; }
+    try { return await elevenLabs(text, lang, slow, voiceId); } catch (err) { lastError = err; }
   }
   if (process.env.GEMINI_API_KEY) {
     try { return await geminiTts(text, slow); } catch (err) { lastError = err; }

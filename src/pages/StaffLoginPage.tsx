@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { reloadTo } from '@/lib/relock';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,6 @@ import { Field, Notice, PageHeader, inputClass } from '@/components/ui/misc';
 export default function StaffLoginPage() {
   const { m } = useLang();
   const { signInStaff, isDemo } = useAuth();
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(false);
@@ -20,7 +19,7 @@ export default function StaffLoginPage() {
     setError(false);
     try {
       await signInStaff(email.trim(), password);
-      navigate('/volunteer');
+      reloadTo('/volunteer'); // full load: the site password is asked again after signing in
     } catch {
       setError(true);
     } finally {

@@ -1,6 +1,6 @@
 /** POST /api/tts — natural voice audio for a short piece of text (ElevenLabs, then Gemini). */
 import { cleanText, clientIp, isLang, json, rateLimit, readJson } from '../server/http.js';
-import { synthesize, TtsError, ttsConfigured } from '../server/tts.js';
+import { isVoiceId, synthesize, TtsError, ttsConfigured } from '../server/tts.js';
 
 export async function POST(req: Request): Promise<Response> {
   if (!ttsConfigured()) return json({ error: 'tts_not_configured' }, 501);
@@ -18,7 +18,7 @@ export async function POST(req: Request): Promise<Response> {
   const lang = isLang(body.lang) ? body.lang : 'en';
 
   try {
-    const { audio, type } = await synthesize(text, lang, body.slow === true);
+    const { audio, type } = await synthesize(text, lang, body.slow === true, isVoiceId(body.voice) ? body.voice : undefined);
     return new Response(audio, { status: 200, headers: { 'content-type': type, 'cache-control': 'private, max-age=86400' } });
   } catch (err) {
     const code = err instanceof TtsError ? err.code : 'failed';

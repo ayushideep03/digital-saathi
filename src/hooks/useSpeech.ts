@@ -13,9 +13,10 @@ export function useSpeaker() {
   useEffect(() => player.subscribe(setState), []);
 
   const speak = useCallback((id: string, text: string, l: Lang = lang) => {
-    void player.play(id, text, l, prefs.voiceRate === 'slow');
-  }, [lang, prefs.voiceRate]);
+    void player.play(id, text, l, prefs.voiceRate === 'slow', prefs.voiceId);
+  }, [lang, prefs.voiceRate, prefs.voiceId]);
   const stop = useCallback(() => player.stop(), []);
+  const sample = useCallback((id: string, url: string) => { void player.sample(id, url); }, []);
 
   return {
     supported: player.supported,
@@ -26,6 +27,7 @@ export function useSpeaker() {
     engine: state.engine,
     speak,
     stop,
+    sample,
     toggle: (id: string, text: string, l?: Lang) => (state.id === id && state.status !== 'idle' ? stop() : speak(id, text, l)),
   };
 }
