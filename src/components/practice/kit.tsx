@@ -5,6 +5,9 @@
 import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { ArrowLeft, BatteryFull, Signal, Wifi } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLang } from '@/context/LanguageContext';
+import { langProps } from '@/services/translation';
+import { pt } from '@/content/practiceText';
 
 export interface PracticeCtx {
   /** Report an action (and optional value) to the runner. */
@@ -33,12 +36,13 @@ export function Tap({ action, value, className, children, ...rest }: { action: s
   );
 }
 
-/** Phone body with status bar. Labels inside mimic a real phone (in English, like most phones). */
+/** Phone body with status bar. Everything inside is in the selected language. */
 export function PhoneFrame({ label, children }: { label: string; children: ReactNode }) {
+  const { lang } = useLang();
   return (
-    <div className="mx-auto w-full max-w-[340px]" dir="ltr" lang="en">
+    <div className="mx-auto w-full max-w-[340px]" {...langProps(lang)}>
       <div role="region" aria-label={label} className="overflow-hidden rounded-[34px] border-[7px] border-navy bg-navy shadow-raised">
-        <div className="flex items-center justify-between bg-white px-5 pb-1 pt-2 text-[0.75rem] font-bold text-ink">
+        <div className="flex items-center justify-between bg-white px-5 pb-1 pt-2 text-[0.75rem] font-bold text-ink" dir="ltr">
           <span>10:30</span>
           <span className="h-1.5 w-14 rounded-full bg-navy/80" aria-hidden />
           <span className="flex items-center gap-1" aria-hidden><Signal className="size-3.5" /><Wifi className="size-3.5" /><BatteryFull className="size-4" /></span>
@@ -53,7 +57,7 @@ export function PhoneFrame({ label, children }: { label: string; children: React
 export function AppBar({ title, color = 'bg-navy', back }: { title: string; color?: string; back?: boolean }) {
   return (
     <div className={cn('flex items-center gap-3 px-4 py-3 text-white', color)}>
-      {back && <ArrowLeft className="size-5" aria-hidden />}
+      {back && <ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden />}
       <span className="text-[1.0625rem] font-bold">{title}</span>
     </div>
   );
@@ -79,7 +83,7 @@ export function AppIcon({ action, label, color, children, decorative }: { action
 export function HomeScreen({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-full bg-gradient-to-b from-softblue to-teal-50 px-4 pt-8">
-      <p className="mb-6 text-center text-[2rem] font-light text-navy" aria-hidden>10:30</p>
+      <p className="mb-6 text-center text-[2rem] font-light text-navy" aria-hidden dir="ltr">10:30</p>
       <div className="grid grid-cols-4 gap-x-2 gap-y-5">{children}</div>
     </div>
   );
@@ -87,14 +91,15 @@ export function HomeScreen({ children }: { children: ReactNode }) {
 
 /** On-screen number keypad (used for amounts, PINs and phone numbers). */
 export function Keypad({ onKey, okAction, okLabel = '✓', highlightOk }: { onKey: (k: string) => void; okAction: () => void; okLabel?: string; highlightOk?: boolean }) {
+  const { lang } = useLang();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'ok'];
   return (
-    <div className="grid grid-cols-3 gap-2 bg-sand/60 p-3">
+    <div className="grid grid-cols-3 gap-2 bg-sand/60 p-3" dir="ltr">
       {keys.map((k) => k === 'ok' ? (
-        <button key={k} type="button" onClick={okAction} aria-label={okLabel === '✓' ? 'Confirm' : okLabel}
+        <button key={k} type="button" onClick={okAction} aria-label={okLabel === '✓' ? pt('confirm', lang) : okLabel}
           className={cn('min-h-12 rounded-lg bg-teal text-lg font-bold text-white', hintClass(!!highlightOk))}>{okLabel}</button>
       ) : (
-        <button key={k} type="button" onClick={() => onKey(k)} aria-label={k === '⌫' ? 'Delete' : k}
+        <button key={k} type="button" onClick={() => onKey(k)} aria-label={k === '⌫' ? pt('delete', lang) : k}
           className="min-h-12 rounded-lg bg-white text-xl font-semibold text-ink shadow-soft active:bg-softblue">{k}</button>
       ))}
     </div>

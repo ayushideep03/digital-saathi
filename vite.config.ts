@@ -116,13 +116,10 @@ export default defineConfig(({ mode }) => {
           // which asks for the password. Scripts, lesson content and images are
           // cached, so an open app keeps working if the connection drops.
           globPatterns: ['**/*.{js,css,svg,png,woff2}', 'offline.html'],
+          // Page loads are never handled by the service worker: the server asks for
+          // the password on every load, and a re-sent load can look like a file request.
           navigateFallback: null,
           runtimeCaching: [
-            {
-              urlPattern: ({ request }) => request.mode === 'navigate',
-              handler: 'NetworkOnly',
-              options: { precacheFallback: { fallbackURL: '/offline.html' } },
-            },
             {
               urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
               handler: 'CacheFirst',

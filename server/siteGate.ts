@@ -68,8 +68,18 @@ export async function unlockCookies(secure: boolean): Promise<string[]> {
 export const CLEAR_PASS_COOKIE = `${PASS_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 /** Paths that must stay reachable before unlocking. */
+/**
+ * Reachable without the password. Besides the unlock form, the offline
+ * helper's own files (no app content): browsers must always be able to fetch
+ * them, or an installed helper can never update itself.
+ */
 export function isPublicPath(pathname: string): boolean {
-  return pathname === '/api/unlock';
+  return pathname === '/api/unlock'
+    || pathname === '/sw.js'
+    || pathname === '/registerSW.js'
+    || pathname === '/manifest.webmanifest'
+    || pathname === '/offline.html'
+    || /^\/workbox-[\w-]+\.js$/.test(pathname);
 }
 
 /** Only allow redirects back to a local path. */
@@ -80,9 +90,12 @@ export function safeNext(next: string | null): string {
 /** A full page load (typing the URL, refreshing, opening a link). */
 function isPageLoad(request: Request, pathname: string): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-  const dest = request.headers.get('sec-fetch-dest');
-  if (dest) return dest === 'document';
   if (pathname.startsWith('/api/')) return false;
+  const dest = request.headers.get('sec-fetch-dest');
+  if (dest === 'document' || request.headers.get('sec-fetch-mode') === 'navigate') return true;
+  // A page load re-sent by a service worker arrives as dest "empty" but still
+  // asks for HTML. Scripts, styles and images never ask for text/html.
+  if (dest && dest !== 'empty') return false;
   return (request.headers.get('accept') ?? '').includes('text/html');
 }
 

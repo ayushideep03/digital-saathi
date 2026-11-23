@@ -4,6 +4,8 @@ import { ArrowRight, ChevronRight, Lightbulb, MessageSquareWarning, BookOpenChec
 import { practiceSims } from '@/content/practice';
 import { PathIntro, usePlan } from '@/pages/PathPage';
 import { Route as RouteIcon } from 'lucide-react';
+import { fillLabels } from '@/content/practiceText';
+import type { L10n } from '@/types/content';
 import { useLang } from '@/context/LanguageContext';
 import { useProgress } from '@/hooks/useProgress';
 import { MODULE_ORDER, allLessons, getLesson, lessonsByModule } from '@/content';
@@ -23,7 +25,8 @@ function dayOfYear() {
 }
 
 export default function HomePage() {
-  const { m, f, tl } = useLang();
+  const { m, f, tl: tlRaw, lang } = useLang();
+  const tl = (x: L10n) => fillLabels(tlRaw(x), lang);
   const navigate = useNavigate();
   const { progress, byLesson } = useProgress();
   const [q, setQ] = useState('');

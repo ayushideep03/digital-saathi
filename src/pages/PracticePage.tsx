@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Hand, Lightbulb, RotateCcw, ShieldAlert, BookOpen, ChevronRight } from 'lucide-react';
+import { fillLabels } from '@/content/practiceText';
+import type { L10n } from '@/types/content';
 import { useLang } from '@/context/LanguageContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useProgress } from '@/hooks/useProgress';
@@ -16,7 +18,8 @@ import NotFoundPage from './NotFoundPage';
 
 /** List of all "Learn by Doing" exercises. */
 export function PracticeListPage() {
-  const { m, f, tl } = useLang();
+  const { m, f, tl: tlRaw, lang } = useLang();
+  const tl = (x: L10n) => fillLabels(tlRaw(x), lang);
   const { byLesson } = useProgress();
   return (
     <div>
@@ -55,7 +58,9 @@ export default function PracticeRunPage() {
 /** Runs one exercise: shows the instruction, checks each tap on the pretend phone. */
 function PracticeRunner({ simId }: { simId?: string }) {
   const sim = simId ? getSim(simId) : undefined;
-  const { m, f, tl, lang } = useLang();
+  const { m, f, tl: tlRaw, lang } = useLang();
+  // Practice texts name on-screen buttons as {label}; fill them in the selected language.
+  const tl = (x: L10n) => fillLabels(tlRaw(x), lang);
   const { prefs } = usePreferences();
   const { update } = useProgress();
   const { speak, stop } = useSpeaker();
