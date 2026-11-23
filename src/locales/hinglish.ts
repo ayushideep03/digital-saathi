@@ -63,6 +63,11 @@ const hinglish: Messages = {
     more: 'Aur',
   },
   langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
+  welcome: {
+    choose: "Apni bhasha chuniye",
+    continue: "Hinglish mein aage badhiye",
+    changeLater: "Bhasha kabhi bhi upar ke button ya Settings se badli ja sakti hai.",
+  },
   home: {
     greetMorning: "Suprabhat!",
     greetAfternoon: "Namaste!",

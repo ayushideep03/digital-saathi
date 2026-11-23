@@ -7,6 +7,8 @@ import { fmt, readStore, writeStore } from '@/lib/utils';
 interface LanguageValue {
   lang: Lang;
   setLang: (l: Lang) => void;
+  /** False until the learner has picked a language (first visit). */
+  chosen: boolean;
   /** Typed UI strings for the current language. */
   m: Messages;
   /** Format a string with {placeholders}. */
@@ -19,13 +21,16 @@ const LanguageContext = createContext<LanguageValue | null>(null);
 const KEY = 'ds.lang';
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => {
-    const saved = readStore<Lang | null>(KEY, null);
-    return saved && LANGS.includes(saved) ? saved : 'en';
+  const [saved] = useState(() => {
+    const v = readStore<Lang | null>(KEY, null);
+    return v && LANGS.includes(v) ? v : null;
   });
+  const [lang, setLangState] = useState<Lang>(saved ?? 'en');
+  const [chosen, setChosen] = useState(saved !== null);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
+    setChosen(true);
     writeStore(KEY, l);
   }, []);
 
@@ -42,11 +47,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     () => ({
       lang,
       setLang,
+      chosen,
       m: messages[lang],
       f: fmt,
       tl: (v) => (v ? v[lang] || v.en : ''),
     }),
-    [lang, setLang],
+    [lang, setLang, chosen],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

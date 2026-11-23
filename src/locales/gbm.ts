@@ -61,6 +61,11 @@ const gbm: Messages = {
     more: 'और',
   },
   langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
+  welcome: {
+    choose: "अपणि भाषा छांटा",
+    continue: "गढ़वाली मा अगनै बढ़ा",
+    changeLater: "भाषा कभी बि ऐंच का बटन या सेटिंग्स से बदले जै सकदि।",
+  },
   home: {
     greetMorning: "शुभ प्रभात!",
     greetAfternoon: "सेवा लगौं!",

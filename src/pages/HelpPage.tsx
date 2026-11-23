@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarDays, CheckCircle2, Loader2, MapPin, Send, Users } from 'lucide-react';
 import { placeName } from '@/content/samplePlaces';
 import { digitsOf } from '@/lib/digits';
@@ -41,6 +41,7 @@ function RequestForm() {
   const [description, setDescription] = useState('');
   const [level, setLevel] = useState<ComfortLevel | ''>('');
   const [prefLang, setPrefLang] = useState<Lang>(lang);
+  useEffect(() => { setPrefLang(lang); }, [lang]);
   const [contact, setContact] = useState<ContactPreference | ''>('');
   const [firstName, setFirstName] = useState('');
   const [phone, setPhone] = useState('');

@@ -63,6 +63,11 @@ const en = {
     more: 'More',
   },
   langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
+  welcome: {
+    choose: "Choose your language",
+    continue: "Continue in English",
+    changeLater: "You can change the language any time from the top bar or Settings.",
+  },
   home: {
     greetMorning: "Good morning!",
     greetAfternoon: "Good afternoon!",

@@ -5,6 +5,7 @@ import App from './App';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { PreferencesProvider } from '@/context/PreferencesContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { LanguageGate } from '@/components/layout/LanguageWelcome';
 import '@/styles/index.css';
 import { enforcePasswordOnReturn, reloadWhenLocked } from '@/lib/relock';
 
@@ -16,9 +17,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PreferencesProvider>
       <LanguageProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <LanguageGate>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </LanguageGate>
       </LanguageProvider>
     </PreferencesProvider>
   </StrictMode>,

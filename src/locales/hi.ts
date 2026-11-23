@@ -63,6 +63,11 @@ const hi: Messages = {
     more: 'और',
   },
   langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
+  welcome: {
+    choose: "अपनी भाषा चुनें",
+    continue: "हिन्दी में आगे बढ़ें",
+    changeLater: "भाषा कभी भी ऊपर के बटन या सेटिंग्स से बदली जा सकती है।",
+  },
   home: {
     greetMorning: "सुप्रभात!",
     greetAfternoon: "नमस्ते!",

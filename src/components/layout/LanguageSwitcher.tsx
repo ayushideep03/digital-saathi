@@ -6,7 +6,7 @@ import { LANGS, langProps } from '@/services/translation';
 import { cn } from '@/lib/utils';
 import type { Lang } from '@/types/content';
 
-const SAMPLE: Record<Lang, string> = {
+export const SAMPLE: Record<Lang, string> = {
   en: 'Namaste! Welcome.',
   hi: 'नमस्ते! आपका स्वागत है।',
   hinglish: 'Namaste! Aapka swagat hai.',

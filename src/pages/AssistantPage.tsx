@@ -44,6 +44,8 @@ export default function AssistantPage() {
   // Hinglish and Garhwali speakers use the Hindi recogniser (no Garhwali engine exists;
   // Hindi understands mixed speech best).
   const [speakLang, setSpeakLang] = useState<'hi' | 'en' | 'ur'>(lang === 'en' ? 'en' : lang === 'ur' ? 'ur' : 'hi');
+  // Follow the app language when it changes (the learner can still pick another for the mic).
+  useEffect(() => { setSpeakLang(lang === 'en' ? 'en' : lang === 'ur' ? 'ur' : 'hi'); }, [lang]);
   const endRef = useRef<HTMLLIElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 

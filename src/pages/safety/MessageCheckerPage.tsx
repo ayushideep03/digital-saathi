@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ClipboardPaste, Link2, Loader2, ShieldAlert, ShieldQuestion, AlertTriangle, Info, Sparkles, Eraser, CheckSquare } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
@@ -52,6 +52,7 @@ export default function MessageCheckerPage() {
   const online = useOnline();
   const [text, setText] = useState('');
   const [explainLang, setExplainLang] = useState<Lang>(lang);
+  useEffect(() => { setExplainLang(lang); }, [lang]);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ r: AnalysisResult; lang: Lang } | null>(null);
   const requestId = useRef(0);

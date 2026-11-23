@@ -61,6 +61,11 @@ const ur: Messages = {
     more: 'مزید',
   },
   langNames: { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ur: 'اردو', gbm: 'गढ़वाली' },
+  welcome: {
+    choose: "اپنی زبان چنیں",
+    continue: "اردو میں آگے بڑھیں",
+    changeLater: "زبان کبھی بھی اوپر کے بٹن یا سیٹنگز سے بدلی جا سکتی ہے۔",
+  },
   home: {
     greetMorning: "صبح بخیر!",
     greetAfternoon: "آداب!",
