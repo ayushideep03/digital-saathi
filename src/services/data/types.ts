@@ -11,7 +11,7 @@ export interface UserProfile {
   displayName?: string;
 }
 
-export type ProgressPatch = Partial<Pick<LessonProgress, 'completionStatus' | 'quizScore' | 'practiced' | 'completedAt'>>;
+export type ProgressPatch = Partial<Pick<LessonProgress, 'completionStatus' | 'quizScore' | 'practiced' | 'completedAt' | 'viewedAt' | 'exerciseDoneAt'>>;
 
 export type CompletionStatus = 'not_started' | 'in_progress' | 'completed';
 export type AssessmentStatus = 'not_assessed' | 'demonstrated';
@@ -29,6 +29,10 @@ export interface LessonProgress {
   assessedBy?: string;
   assessedAt?: string;
   completedAt?: string;
+  /** When the learner last opened this lesson. */
+  viewedAt?: string;
+  /** When the learner finished this lesson's "Learn by Doing" exercise. */
+  exerciseDoneAt?: string;
   updatedAt: string;
 }
 

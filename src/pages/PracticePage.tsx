@@ -6,6 +6,7 @@ import type { L10n } from '@/types/content';
 import { useLang } from '@/context/LanguageContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useProgress } from '@/hooks/useProgress';
+import { exerciseDone } from '@/services/learning/activity';
 import { useSpeaker } from '@/hooks/useSpeech';
 import { getSim, practiceSims } from '@/content/practice';
 import { PracticeContext, PhoneFrame } from '@/components/practice/kit';
@@ -26,7 +27,7 @@ export function PracticeListPage() {
       <PageHeader title={m.practice.title} desc={m.practice.desc} />
       <ul className="grid gap-3 md:grid-cols-2">
         {practiceSims.map((s) => {
-          const done = !!byLesson.get(s.lessonId)?.practiced;
+          const done = exerciseDone(byLesson.get(s.lessonId));
           return (
             <li key={s.id}>
               <Link to={`/practice/${s.id}`} className="group flex h-full items-start gap-4 rounded-lg border border-line bg-white p-5 hover:border-navy/40">
@@ -62,7 +63,7 @@ function PracticeRunner({ simId }: { simId?: string }) {
   // Practice texts name on-screen buttons as {label}; fill them in the selected language.
   const tl = (x: L10n) => fillLabels(tlRaw(x), lang);
   const { prefs } = usePreferences();
-  const { update } = useProgress();
+  const { update, byLesson: progressByLesson } = useProgress();
   const { speak, stop } = useSpeaker();
   const [step, setStep] = useState(0);
   const [hint, setHint] = useState(false);
@@ -89,7 +90,12 @@ function PracticeRunner({ simId }: { simId?: string }) {
       if (step + 1 >= sim.steps.length) {
         setFinished(true);
         setFeedback(null);
-        void update(sim.lessonId, { practiced: true });
+        // Record the exercise; it does not count as having started the lesson.
+        void update(sim.lessonId, {
+          practiced: true,
+          exerciseDoneAt: new Date().toISOString(),
+          ...(progressByLesson.get(sim.lessonId) ? {} : { completionStatus: 'not_started' as const }),
+        });
       } else {
         setFeedback({ kind: 'good', text: m.practice.good });
         setStep(step + 1);
@@ -99,7 +105,7 @@ function PracticeRunner({ simId }: { simId?: string }) {
     // Wrong place or wrong input: explain and highlight the right spot.
     setHint(true);
     setFeedback({ kind: 'wrong', text: current.wrongHint ? tl(current.wrongHint) : m.practice.wrong });
-  }, [sim, finished, current, step, update, m, tl]);
+  }, [sim, finished, current, step, update, progressByLesson, m, tl]);
 
   const ctx = useMemo(() => ({ act, hint: hint && current ? current.expect : null, expected: current?.expect ?? '' }), [act, hint, current]);
 

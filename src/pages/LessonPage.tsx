@@ -31,7 +31,9 @@ export default function LessonPage() {
     if (!lesson || !userId || loading || logged.current === lesson.id) return;
     logged.current = lesson.id;
     store.logSession(userId, lesson.id).catch(() => {});
-    if (!p) update(lesson.id, { completionStatus: 'in_progress' });
+    // Remember when it was opened (for "Continue learning" and "Recently viewed").
+    const viewedAt = new Date().toISOString();
+    update(lesson.id, !p || p.completionStatus === 'not_started' ? { completionStatus: 'in_progress', viewedAt } : { viewedAt });
     setOrderSolved(false);
   }, [lesson, userId, loading, p, update]);
 
