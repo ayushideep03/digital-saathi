@@ -11,7 +11,7 @@ export async function POST(req: Request): Promise<Response> {
 
   let body: Record<string, unknown>;
   try {
-    body = (await readJson(req)) as Record<string, unknown>;
+    body = (await readJson(req, 24_000)) as Record<string, unknown>;
   } catch {
     return json({ error: 'invalid_json' }, 400);
   }

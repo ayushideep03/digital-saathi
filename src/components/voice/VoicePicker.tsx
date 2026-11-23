@@ -87,7 +87,7 @@ export function VoicePicker() {
   };
   const sampleGemini = (id: string, g: VoiceGender) => {
     if (STATIC_SAMPLES.has(id)) void player.sample(`voice-${id}`, `/voices/${id}.m4a`);
-    else void player.play(`voice-${id}`, m.settings.sampleText[g], lang, false, { gemini: id });
+    else void player.play(`voice-${id}`, m.settings.sampleText[g], lang, false, { gemini: id, geminiOnly: true });
   };
 
   const out = eleven?.credits && eleven.credits.left < 50;

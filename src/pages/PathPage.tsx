@@ -7,7 +7,7 @@ import { useProgress } from '@/hooks/useProgress';
 import { useData } from '@/hooks/useData';
 import { store } from '@/services/data';
 import { assessmentQuestions, goalOptions, selfOptions, type SelfRating } from '@/content/assessment';
-import { getLesson } from '@/content';
+import { allLessons, getLesson } from '@/content';
 import { createPlan } from '@/services/learning/pathClient';
 import { buildRulePath, type ReasonCode } from '@/services/learning/path';
 import type { ModuleId } from '@/types/content';
@@ -75,7 +75,7 @@ export function PathStartPage() {
 
   return (
     <div className="max-w-2xl">
-      <Link to="/path" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.path.title}</Link>
+      <Link to="/path" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.path.title}</Link>
       <PageHeader eyebrow={m.path.checkupTitle} title={part} desc={index === 0 ? m.path.checkupIntro : undefined} />
       <div className="mb-5 flex items-center gap-4">
         <span className="shrink-0 font-semibold text-muted">{f(m.path.questionOf, { n: index + 1, total })}</span>
@@ -113,11 +113,11 @@ export function PathStartPage() {
 
       {error && <Notice tone="danger" className="mt-4" role="alert">{m.common.errorGeneric}</Notice>}
       <div className="mt-5 flex justify-between gap-3">
-        <Button variant="ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}><ArrowLeft className="size-5" aria-hidden /> {m.path.back}</Button>
+        <Button variant="ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.path.back}</Button>
         {onGoals ? (
           <Button size="lg" onClick={finish}><ClipboardCheck className="size-5" aria-hidden /> {m.path.finish}</Button>
         ) : (
-          <Button size="lg" disabled={!answered} onClick={() => setIndex((i) => i + 1)}>{m.path.next} <ArrowRight className="size-5" aria-hidden /></Button>
+          <Button size="lg" disabled={!answered} onClick={() => setIndex((i) => i + 1)}>{m.path.next} <ArrowRight className="size-5 rtl:-scale-x-100" aria-hidden /></Button>
         )}
       </div>
     </div>
@@ -126,7 +126,7 @@ export function PathStartPage() {
 
 /* ---------------- Learning path ---------------- */
 export default function PathPage() {
-  const { m, f, tl } = useLang();
+  const { m, f, tl, lang } = useLang();
   const { data: plan, loading } = usePlan();
   const { byLesson } = useProgress();
 
@@ -138,12 +138,19 @@ export default function PathPage() {
   const done = items.filter((l) => byLesson.get(l.id)?.completionStatus === 'completed').length;
   const first = plan.history[0]?.score ?? plan.baselineScore;
   const latest = plan.history[plan.history.length - 1]?.score ?? first;
-  const strengths = buildRulePath(plan.answers, plan.goals, []).strengths;
+  const rules = buildRulePath(plan.answers, plan.goals, allLessons.map((l) => l.id));
+  const strengths = rules.strengths;
+  // AI-written reasons and summary are in the language the plan was made in.
+  // In another language, show the app's own (translated) reason instead.
+  const sameLang = plan.lang === lang;
   const reasonText = (id: string) => {
     const r = plan.reasons[id];
-    if (!r) return '';
-    return REASON_CODES.includes(r as ReasonCode) ? m.path.reasons[r as ReasonCode] : r;
+    if (r && REASON_CODES.includes(r as ReasonCode)) return m.path.reasons[r as ReasonCode];
+    if (r && sameLang) return r;
+    const code = rules.reasons[id];
+    return code ? m.path.reasons[code] : '';
   };
+  const message = sameLang ? plan.message : '';
 
   return (
     <div>
@@ -151,10 +158,10 @@ export default function PathPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-6">
-          {plan.message && (
+          {message && (
             <section className="rounded-lg bg-teal-50 p-5">
-              <p className="text-[1.1875rem] leading-relaxed text-navy" lang={plan.lang === 'ur' ? 'ur' : undefined}>{plan.message}</p>
-              <div className="mt-3"><ListenButton id="plan-message" text={plan.message} lang={plan.lang} /></div>
+              <p className="text-[1.1875rem] leading-relaxed text-navy" lang={plan.lang === 'ur' ? 'ur' : undefined}>{message}</p>
+              <div className="mt-3"><ListenButton id="plan-message" text={message} lang={plan.lang} /></div>
             </section>
           )}
           <p className="flex items-center gap-2 text-[0.9375rem] text-muted">
@@ -170,7 +177,7 @@ export default function PathPage() {
                 <span className="block text-[1.25rem] font-bold">{tl(next.title)}</span>
               </span>
               <span className="hidden font-bold sm:inline">{m.path.startLesson}</span>
-              <ArrowRight className="size-6" aria-hidden />
+              <ArrowRight className="size-6 rtl:-scale-x-100" aria-hidden />
             </Link>
           ) : (
             <Notice tone="success" title={m.path.allDone} />

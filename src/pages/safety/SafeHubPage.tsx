@@ -25,7 +25,7 @@ export default function SafeHubPage() {
           <span className="block text-[1.25rem] font-extrabold">{m.emergency.title}</span>
           <span className="block text-white/90">{m.emergency.helplineLabel}: 1930</span>
         </span>
-        <ChevronRight className="size-6" aria-hidden />
+        <ChevronRight className="size-6 rtl:-scale-x-100" aria-hidden />
       </Link>
 
       <ul className="grid gap-3 md:grid-cols-3">
@@ -51,7 +51,7 @@ export default function SafeHubPage() {
                   <span className="block font-bold text-navy group-hover:underline">{tl(s.title)}</span>
                   <span className="block text-base text-muted">{tl(s.summary)}</span>
                 </span>
-                <ChevronRight className="size-5 text-muted" aria-hidden />
+                <ChevronRight className="size-5 text-muted rtl:-scale-x-100" aria-hidden />
               </Link>
             </li>
           ))}

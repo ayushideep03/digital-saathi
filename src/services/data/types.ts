@@ -11,6 +11,7 @@ export interface UserProfile {
   displayName?: string;
 }
 
+export interface ProgressOptions { onCreate?: ProgressPatch; startLesson?: boolean }
 export type ProgressPatch = Partial<Pick<LessonProgress, 'completionStatus' | 'quizScore' | 'practiced' | 'completedAt' | 'viewedAt' | 'exerciseDoneAt'>>;
 
 export type CompletionStatus = 'not_started' | 'in_progress' | 'completed';
@@ -153,7 +154,12 @@ export interface DataStore {
    * Only the given fields are written, so quick successive updates never undo each other.
    * Learners can never set the practical assessment fields.
    */
-  updateProgress(userId: string, lessonId: string, patch: ProgressPatch): Promise<void>;
+  /**
+   * Applies `patch` atomically. `opts.onCreate` fields are used only if the record
+   * does not exist yet; `opts.startLesson` moves a 'not_started' record to 'in_progress'.
+   * The decision is made by the store, never from data the page may have failed to load.
+   */
+  updateProgress(userId: string, lessonId: string, patch: ProgressPatch, opts?: ProgressOptions): Promise<void>;
   addQuizResult(r: Omit<QuizResult, 'resultId'>): Promise<void>;
   getQuizResults(userId: string): Promise<QuizResult[]>;
   logSession(userId: string, lessonId: string): Promise<void>;

@@ -7,7 +7,7 @@ import { allLessons } from '@/content';
 import type { Lang } from '@/types/content';
 import { computeStats } from './stats';
 import type {
-  DataStore, Feedback, ProgressPatch, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestCategory, RequestContact,
+  DataStore, Feedback, ProgressPatch, ProgressOptions, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestCategory, RequestContact,
   RequestStatus, Volunteer, Workshop, ComfortLevel, ContactPreference,
 } from './types';
 
@@ -162,13 +162,15 @@ export class LocalStore implements DataStore {
 
   async getProgress(userId: string) { return this.db.progress.filter((p) => p.userId === userId); }
 
-  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch) {
+  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch, opts: ProgressOptions = {}) {
     const updatedAt = new Date().toISOString();
     const existing = this.db.progress.find((x) => x.userId === userId && x.lessonId === lessonId);
-    if (existing) Object.assign(existing, patch, { updatedAt });
-    else this.db.progress.push({
+    if (existing) {
+      Object.assign(existing, patch, { updatedAt });
+      if (opts.startLesson && existing.completionStatus === 'not_started') existing.completionStatus = 'in_progress';
+    } else this.db.progress.push({
       userId, lessonId, completionStatus: 'in_progress', quizScore: null, practiced: false,
-      practicalAssessmentStatus: 'not_assessed', ...patch, updatedAt,
+      practicalAssessmentStatus: 'not_assessed', ...opts.onCreate, ...patch, updatedAt,
     });
     this.persist();
   }

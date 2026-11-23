@@ -579,6 +579,7 @@ const hinglish: Messages = {
     ],
   },
   demo: {
+    voiceInput: "Bolkar poochhna",
     title: 'Demo guide',
     intro: 'Ye guide evaluators ko har feature try karne mein madad karti hai. App nakli sample data use karta hai aur simulated AI jawaabon par saaf label lagata hai.',
     items: [

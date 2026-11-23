@@ -75,7 +75,9 @@ export class WebSpeechRecognizer implements SpeechRecognizer {
     rec.onend = () => {
       clear();
       if (this.rec === rec) this.rec = null;
-      if (!failed && !this.cancelled.has(rec)) {
+      // A cancelled (replaced) session must not touch the new session's state.
+      if (this.cancelled.has(rec)) return;
+      if (!failed) {
         if (heard) h.onResult(heard);
         else h.onError('no-speech');
       }

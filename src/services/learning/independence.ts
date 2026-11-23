@@ -16,8 +16,8 @@ export function independence(byLesson: Map<string, LessonProgress>): { overall: 
     const lessons = lessonsByModule[module];
     const ps = lessons.map((l) => byLesson.get(l.id));
     const done = ps.filter((p) => p?.completionStatus === 'completed').length;
-    const practised = ps.filter((p) => p?.practiced || p?.practicalAssessmentStatus === 'demonstrated').length;
-    const started = ps.some((p) => p && (p.completionStatus !== 'not_started' || p.practiced));
+    const practised = ps.filter((p) => p?.practiced || !!p?.exerciseDoneAt || p?.practicalAssessmentStatus === 'demonstrated').length;
+    const started = ps.some((p) => p && (p.completionStatus !== 'not_started' || p.practiced || !!p.exerciseDoneAt));
     const score = Math.round(((done / lessons.length) * 0.7 + (practised / lessons.length) * 0.3) * 100);
     let status: AreaStatus = 'notStarted';
     if (done === lessons.length) status = practised > 0 ? 'completed' : 'needsPractice';

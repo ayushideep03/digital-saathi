@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { CalendarDays, CheckCircle2, Loader2, MapPin, Send, Users } from 'lucide-react';
+import { placeName } from '@/content/samplePlaces';
+import { digitsOf } from '@/lib/digits';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
@@ -58,7 +60,7 @@ function RequestForm() {
     if (!contact) errs.contact = m.help.required;
     if (needsContact) {
       if (!firstName.trim()) errs.firstName = m.help.required;
-      if (!PHONE_RE.test(phone.replace(/\D/g, '').slice(-10))) errs.phone = m.help.phoneInvalid;
+      if (!PHONE_RE.test(digitsOf(phone).slice(-10))) errs.phone = m.help.phoneInvalid;
       if (!consent) errs.consent = m.help.consentRequired;
     }
     setErrors(errs);
@@ -72,7 +74,7 @@ function RequestForm() {
       await store.createHelpRequest(userId, {
         type: 'help', category: category as RequestCategory, description: description.trim().slice(0, 500), level: level as ComfortLevel,
         preferredLanguage: prefLang, contactPreference: contact as ContactPreference,
-      }, needsContact ? { firstName: firstName.trim().slice(0, 40), phone: phone.replace(/\D/g, '').slice(-10), consentAt: new Date().toISOString() } : null);
+      }, needsContact ? { firstName: firstName.trim().slice(0, 40), phone: digitsOf(phone).slice(-10), consentAt: new Date().toISOString() } : null);
       setState('sent');
       setCategory(''); setDescription(''); setLevel(''); setContact(''); setFirstName(''); setPhone(''); setConsent(false);
     } catch {
@@ -146,19 +148,19 @@ function WorkshopForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(size);
+    const n = Number(digitsOf(size));
     const errs: Record<string, string> = {};
     if (place.trim().length < 3) errs.place = m.help.required;
     if (!Number.isFinite(n) || n < 3 || n > 300) errs.size = m.help.required;
     if (!firstName.trim()) errs.firstName = m.help.required;
-    if (!PHONE_RE.test(phone.replace(/\D/g, '').slice(-10))) errs.phone = m.help.phoneInvalid;
+    if (!PHONE_RE.test(digitsOf(phone).slice(-10))) errs.phone = m.help.phoneInvalid;
     if (!consent) errs.consent = m.help.consentRequired;
     setErrors(errs);
     if (Object.keys(errs).length || !userId || action.busy) return;
     const ok = await action.run(() => store.createHelpRequest(userId, {
       type: 'workshop', category: topic, description: `${m.help.workshopTitle}: ${m.help.categories[topic]}`, level: 'some',
       preferredLanguage: lang, contactPreference: 'phone', workshop: { place: place.trim().slice(0, 80), size: n },
-    }, { firstName: firstName.trim().slice(0, 40), phone: phone.replace(/\D/g, '').slice(-10), consentAt: new Date().toISOString() }));
+    }, { firstName: firstName.trim().slice(0, 40), phone: digitsOf(phone).slice(-10), consentAt: new Date().toISOString() }));
     if (ok) setSent(true);
   };
 
@@ -278,7 +280,7 @@ export default function HelpPage() {
                     <CalendarDays className="mt-0.5 size-5 shrink-0 text-teal" aria-hidden />
                     <span>
                       <span className="block font-bold text-navy">{formatDate(w.date, lang)}</span>
-                      <span className="flex items-center gap-1 text-base text-muted"><MapPin className="size-4" aria-hidden /> {w.location}</span>
+                      <span className="flex items-center gap-1 text-base text-muted"><MapPin className="size-4" aria-hidden /> {placeName(w.location, lang)}</span>
                     </span>
                   </li>
                 ))}

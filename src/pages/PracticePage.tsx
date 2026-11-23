@@ -40,7 +40,7 @@ export function PracticeListPage() {
                     {done && <Badge tone="success"><CheckCircle2 className="size-4" aria-hidden /> {m.practice.completed}</Badge>}
                   </span>
                 </span>
-                <ChevronRight className="mt-1 size-5 text-muted" aria-hidden />
+                <ChevronRight className="mt-1 size-5 text-muted rtl:-scale-x-100" aria-hidden />
               </Link>
             </li>
           );
@@ -63,7 +63,7 @@ function PracticeRunner({ simId }: { simId?: string }) {
   // Practice texts name on-screen buttons as {label}; fill them in the selected language.
   const tl = (x: L10n) => fillLabels(tlRaw(x), lang);
   const { prefs } = usePreferences();
-  const { update, byLesson: progressByLesson } = useProgress();
+  const { update } = useProgress();
   const { speak, stop } = useSpeaker();
   const [step, setStep] = useState(0);
   const [hint, setHint] = useState(false);
@@ -77,7 +77,11 @@ function PracticeRunner({ simId }: { simId?: string }) {
   // Read each new instruction aloud (if enabled) and move focus to it for screen readers.
   useEffect(() => {
     if (!sim || finished || !current) return;
-    instructionRef.current?.focus({ preventScroll: true });
+    // Move focus to the new instruction for screen readers — but not while the
+    // learner is typing on the pretend phone (that would close the keyboard).
+    const active = document.activeElement;
+    const typing = active instanceof HTMLElement && active.closest('[data-phone]') && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+    if (!typing) instructionRef.current?.focus({ preventScroll: true });
     if (prefs.autoRead) speak(`practice-${sim.id}-${step}`, tl(current.instruction));
     return () => stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,11 +95,8 @@ function PracticeRunner({ simId }: { simId?: string }) {
         setFinished(true);
         setFeedback(null);
         // Record the exercise; it does not count as having started the lesson.
-        void update(sim.lessonId, {
-          practiced: true,
-          exerciseDoneAt: new Date().toISOString(),
-          ...(progressByLesson.get(sim.lessonId) ? {} : { completionStatus: 'not_started' as const }),
-        });
+        // Only the exercise is recorded. "Practised on my own phone" stays the learner's own tick on the lesson.
+        void update(sim.lessonId, { exerciseDoneAt: new Date().toISOString() }, { onCreate: { completionStatus: 'not_started' } });
       } else {
         setFeedback({ kind: 'good', text: m.practice.good });
         setStep(step + 1);
@@ -105,7 +106,7 @@ function PracticeRunner({ simId }: { simId?: string }) {
     // Wrong place or wrong input: explain and highlight the right spot.
     setHint(true);
     setFeedback({ kind: 'wrong', text: current.wrongHint ? tl(current.wrongHint) : m.practice.wrong });
-  }, [sim, finished, current, step, update, progressByLesson, m, tl]);
+  }, [sim, finished, current, step, update, m, tl]);
 
   const ctx = useMemo(() => ({ act, hint: hint && current ? current.expect : null, expected: current?.expect ?? '' }), [act, hint, current]);
 
@@ -115,7 +116,7 @@ function PracticeRunner({ simId }: { simId?: string }) {
 
   return (
     <div>
-      <Link to="/practice" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.practice.backToList}</Link>
+      <Link to="/practice" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.practice.backToList}</Link>
       <PageHeader eyebrow={m.practice.title} title={tl(sim.title)} desc={tl(sim.desc)} />
       {sim.safety && <Notice tone="warning" className="mb-6"><span className="font-semibold">{tl(sim.safety)}</span></Notice>}
 

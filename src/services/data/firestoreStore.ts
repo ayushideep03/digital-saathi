@@ -3,12 +3,12 @@
  * server-side by firestore.rules (role-based); the client only asks.
  */
 import {
-  addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Firestore,
+  addDoc, collection, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
 import { getFirebase } from '@/services/firebase/client';
 import { computeStats } from './stats';
 import type {
-  DataStore, Feedback, ProgressPatch, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestContact, Volunteer, Workshop,
+  DataStore, Feedback, ProgressPatch, ProgressOptions, LearningPlan, HelpRequest, LessonProgress, NewHelpRequest, QuizResult, RequestContact, Volunteer, Workshop,
 } from './types';
 
 const now = () => new Date().toISOString();
@@ -26,16 +26,23 @@ export class FirestoreStore implements DataStore {
     return snap.docs.map((d) => d.data() as LessonProgress);
   }
 
-  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch) {
+  async updateProgress(userId: string, lessonId: string, patch: ProgressPatch, opts: ProgressOptions = {}) {
     const ref = doc(this.db, 'learningProgress', `${userId}_${lessonId}`);
-    const updatedAt = now();
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-    const existing = await getDoc(ref);
-    // Only the changed fields are written; assessment fields are never written by the learner.
-    if (existing.exists()) await updateDoc(ref, { ...clean, updatedAt });
-    else await setDoc(ref, {
-      userId, lessonId, completionStatus: 'in_progress', quizScore: null, practiced: false,
-      practicalAssessmentStatus: 'not_assessed', ...clean, updatedAt,
+    // A transaction, so two quick updates (e.g. on a slow network) never undo each other.
+    await runTransaction(this.db, async (tx) => {
+      const existing = await tx.get(ref);
+      const updatedAt = now();
+      // Only the changed fields are written; assessment fields are never written by the learner.
+      if (existing.exists()) {
+        const start = opts.startLesson && existing.data().completionStatus === 'not_started' ? { completionStatus: 'in_progress' } : {};
+        tx.update(ref, { ...clean, ...start, updatedAt });
+      } else {
+        tx.set(ref, {
+          userId, lessonId, completionStatus: 'in_progress', quizScore: null, practiced: false,
+          practicalAssessmentStatus: 'not_assessed', ...opts.onCreate, ...clean, updatedAt,
+        });
+      }
     });
     this.changed();
   }

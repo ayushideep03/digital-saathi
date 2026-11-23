@@ -579,6 +579,7 @@ const en = {
     ],
   },
   demo: {
+    voiceInput: "Voice input",
     title: 'Demo guide',
     intro: 'This guide helps evaluators try every feature. The app uses fictional sample data and clearly labels simulated AI answers.',
     items: [

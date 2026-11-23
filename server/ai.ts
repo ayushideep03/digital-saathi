@@ -48,18 +48,24 @@ const NEUTRAL_REMINDER = 'IMPORTANT: the user\'s gender is unknown. Do not use f
 export async function ask(question: string, lang: AssistantAnswer['language'], history: { role: 'user' | 'assistant'; text: string }[], persona: Persona = 'female') {
   const withPersona = (q: string) => `${q}\n\n(${PERSONA_NOTE[persona]} This is only about how you refer to yourself. The user's gender is unknown: never use gendered verb forms for the user — prefer "क्या ... करना है?", "kya ... karna hai?", "کیا ... کرنا ہے؟".)`;
   const call = (q: string) => (aiProvider() === 'gemini' ? askGemini(withPersona(q), lang, history) : askClaude(withPersona(q), lang, history));
+  // Re-asks below are optional improvements: never lose a good first answer to
+  // a failed retry, and stop retrying when the request would run too long.
+  const started = Date.now();
+  const hasTime = () => Date.now() - started < 25_000;
+  const tryCall = async (q: string) => { try { return await call(q); } catch { return null; } };
+
   let answer = await call(question);
   // If the user was addressed as a woman or a man, ask once more for neutral wording.
   const all = (a: AssistantAnswer) => [a.intro, ...a.steps, a.safetyNote ?? ''].join(' ');
-  if (GENDERED_USER.some((re) => re.test(all(answer)))) {
-    const retry = await call(`${question}\n\n${NEUTRAL_REMINDER}`);
-    if (!GENDERED_USER.some((re) => re.test(all(retry)))) answer = retry;
+  if (hasTime() && GENDERED_USER.some((re) => re.test(all(answer)))) {
+    const retry = await tryCall(`${question}\n\n${NEUTRAL_REMINDER}`);
+    if (retry && !GENDERED_USER.some((re) => re.test(all(retry)))) answer = retry;
   }
   // Models occasionally answer Urdu/Hindi in Roman letters; retry once with a firm reminder.
   const script = SCRIPT[lang];
-  if (script && !script.re.test(answer.intro + answer.steps.join(' '))) {
-    const retry = await call(`${question}\n\nIMPORTANT: write the entire answer in ${script.name} script, not in Roman/English letters.`);
-    if (script.re.test(retry.intro + retry.steps.join(' '))) return retry;
+  if (script && hasTime() && !script.re.test(answer.intro + answer.steps.join(' '))) {
+    const retry = await tryCall(`${question}\n\nIMPORTANT: write the entire answer in ${script.name} script, not in Roman/English letters.`);
+    if (retry && script.re.test(retry.intro + retry.steps.join(' '))) return retry;
   }
   return answer;
 }

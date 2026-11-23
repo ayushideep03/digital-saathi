@@ -11,7 +11,7 @@ export function ScamListPage() {
   const { m, tl } = useLang();
   return (
     <div>
-      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.safe.title}</Link>
+      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.safe.title}</Link>
       <PageHeader title={m.scams.title} desc={m.scams.desc} />
       <ul className="divide-y divide-line rounded-lg border border-line bg-white">
         {scamExplainers.map((s, i) => (
@@ -22,7 +22,7 @@ export function ScamListPage() {
                 <span className="block text-[1.125rem] font-bold text-navy group-hover:underline">{tl(s.title)}</span>
                 <span className="block text-base text-muted">{tl(s.summary)}</span>
               </span>
-              <ChevronRight className="size-5 text-muted" aria-hidden />
+              <ChevronRight className="size-5 text-muted rtl:-scale-x-100" aria-hidden />
             </Link>
           </li>
         ))}
@@ -49,7 +49,7 @@ export function ScamDetailPage() {
 
   return (
     <article>
-      <Link to="/safe/scams" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.scams.title}</Link>
+      <Link to="/safe/scams" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.scams.title}</Link>
       <PageHeader eyebrow={`${idx + 1} / ${scamExplainers.length}`} title={tl(s.title)} desc={tl(s.summary)}>
         <div className="mt-4"><ListenButton id={`scam-${s.id}`} text={speech} variant="teal" size="md" /></div>
       </PageHeader>
@@ -77,7 +77,7 @@ export function ScamDetailPage() {
 
       <div className="mt-8 flex flex-wrap gap-3">
         <Button asChild variant="secondary"><Link to="/safe/simulator">{m.scams.practise}</Link></Button>
-        {next && <Button asChild variant="ghost"><Link to={`/safe/scams/${next.id}`}>{tl(next.title)} <ChevronRight className="size-5" aria-hidden /></Link></Button>}
+        {next && <Button asChild variant="ghost"><Link to={`/safe/scams/${next.id}`}>{tl(next.title)} <ChevronRight className="size-5 rtl:-scale-x-100" aria-hidden /></Link></Button>}
       </div>
     </article>
   );

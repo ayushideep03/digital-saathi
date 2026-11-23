@@ -46,10 +46,13 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let unsub = () => {};
+    let cancelled = false;
     (async () => {
       const [{ getFirebase }, authMod, fs] = await Promise.all([
         import('@/services/firebase/client'), import('firebase/auth'), import('firebase/firestore'),
       ]);
+      // The effect may have been cleaned up while loading (StrictMode): don't add a second listener.
+      if (cancelled) return;
       const { auth, db } = getFirebase();
       unsub = authMod.onAuthStateChanged(auth, async (user) => {
         if (!user) {
@@ -68,7 +71,7 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
         setState({ ready: true, userId: user.uid, role, displayName: user.email });
       });
     })();
-    return () => unsub();
+    return () => { cancelled = true; unsub(); };
   }, []);
 
   const value = useMemo<AuthValue>(() => ({

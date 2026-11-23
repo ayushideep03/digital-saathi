@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
+import { placeName } from '@/content/samplePlaces';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
@@ -184,7 +185,7 @@ export default function AdminPage() {
               {pastWorkshops.map((w) => (
                 <tr key={w.workshopId}>
                   <td className="p-3 whitespace-nowrap">{formatDate(w.date, lang)}</td>
-                  <td className="p-3">{w.location}</td>
+                  <td className="p-3">{placeName(w.location, lang)}</td>
                   <td className="p-3 font-bold">{w.attendanceCount}</td>
                   <td className="p-3">{w.preScoreAvg ?? '—'}%</td>
                   <td className="p-3">{w.postScoreAvg ?? '—'}%{w.preScoreAvg != null && w.postScoreAvg != null && <span className="ms-2 font-bold text-success">+{w.postScoreAvg - w.preScoreAvg}</span>}</td>

@@ -21,7 +21,7 @@ export default function ModulePage() {
 
   return (
     <div>
-      <Link to="/learn" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.learn.allModules}</Link>
+      <Link to="/learn" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.learn.allModules}</Link>
       <div className="flex items-start gap-5">
         <IconTile name={MODULE_ICON[mod]} size="lg" className="mt-1 hidden sm:inline-flex" />
         <PageHeader title={m.modules[mod].name} desc={m.modules[mod].desc} />

@@ -79,9 +79,9 @@ export function AppShell() {
   const location = useLocation();
   const { stop } = useSpeaker();
 
-  // Stop reading aloud and move focus to the page heading when the route changes.
+  // Move focus to the page heading when the route changes. Reading aloud is
+  // stopped when LEAVING a page (cleanup), so a new page may start reading.
   useEffect(() => {
-    stop();
     window.scrollTo({ top: 0 });
     // Lazy pages render their heading a moment later, so wait for it (up to 3 s).
     let tries = 0;
@@ -92,7 +92,7 @@ export function AppShell() {
         if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
       }
     }, 50);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); stop(); };
   }, [location.pathname, stop]);
 
   return (

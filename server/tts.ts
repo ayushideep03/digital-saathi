@@ -137,6 +137,9 @@ export function smooth(samples: Int16Array, rate: number): Int16Array {
   return out;
 }
 
+/** Time after which no further model is tried for the current request. */
+let budgetEnd = Infinity;
+
 /** Models out of daily/minute allowance, skipped until this time. */
 const geminiPausedUntil = new Map<string, number>();
 
@@ -144,6 +147,7 @@ async function geminiTts(text: string, voice: string): Promise<{ audio: ArrayBuf
   let last: unknown = new TtsError('quota', 'All Gemini voice models are out of allowance');
   for (const model of GEMINI_TTS_MODELS()) {
     if ((geminiPausedUntil.get(model) ?? 0) > Date.now()) continue;
+    if (Date.now() > budgetEnd) break;
     try { return await geminiTtsWith(model, text, voice); } catch (err) {
       last = err;
       // Try the next model on a rate limit or a model error; stop on a bad key.
@@ -207,19 +211,21 @@ export function voiceRetryAfter(): number | null {
   return waits.length ? Math.ceil(Math.min(...waits) / 1000) : null;
 }
 
-export async function synthesize(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string): Promise<{ audio: ArrayBuffer; type: string }> {
-  const key = `${voiceId ?? ''}|${geminiVoice ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
+export async function synthesize(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string, geminiOnly = false): Promise<{ audio: ArrayBuffer; type: string }> {
+  const key = `${geminiOnly ? 'g' : ''}|${voiceId ?? ''}|${geminiVoice ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
   const hit = recent.get(key);
   if (hit) return hit;
-  const clip = await synthesizeFresh(text, lang, slow, voiceId, geminiVoice);
+  const clip = await synthesizeFresh(text, lang, slow, voiceId, geminiVoice, geminiOnly);
   recent.set(key, clip);
   if (recent.size > 80) recent.delete(recent.keys().next().value!);
   return clip;
 }
 
-async function synthesizeFresh(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string): Promise<{ audio: ArrayBuffer; type: string }> {
+async function synthesizeFresh(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string, geminiOnly = false): Promise<{ audio: ArrayBuffer; type: string }> {
+  // Stay well inside the 60 s function limit: no new provider/model after 40 s.
+  budgetEnd = Date.now() + 40_000;
   let lastError: unknown = new TtsError('not_configured', 'No voice provider configured');
-  if (process.env.ELEVENLABS_API_KEY && Date.now() > elevenPausedUntil) {
+  if (!geminiOnly && process.env.ELEVENLABS_API_KEY && Date.now() > elevenPausedUntil) {
     try { return await elevenLabs(text, lang, slow, voiceId); } catch (err) { lastError = err; }
   }
   if (process.env.GEMINI_API_KEY) {

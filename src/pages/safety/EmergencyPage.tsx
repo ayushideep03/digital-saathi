@@ -9,7 +9,7 @@ export default function EmergencyPage() {
   const { m } = useLang();
   return (
     <div>
-      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.safe.title}</Link>
+      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.safe.title}</Link>
       <header className="rounded-lg bg-danger p-6 text-white sm:p-8">
         <h1 className="text-[1.875rem] font-extrabold !text-white sm:text-[2.125rem]">{m.emergency.title}</h1>
         <p className="mt-2 text-[1.125rem] text-white/90">{m.emergency.desc}</p>
@@ -41,7 +41,7 @@ export default function EmergencyPage() {
       <div className="mt-6 space-y-3">
         <Notice tone="info">
           {m.emergency.chakshu}{' '}
-          <a href="https://sancharsaathi.gov.in" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">sancharsaathi.gov.in</a>
+          <a href="https://sancharsaathi.gov.in" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">sancharsaathi.gov.in</a>
         </Notice>
         <Notice tone="neutral">{m.emergency.disclaimer}</Notice>
         <p><Link to="/help" className="font-semibold text-teal underline underline-offset-4">{m.emergency.volunteer}</Link></p>

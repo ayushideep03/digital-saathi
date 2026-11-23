@@ -19,7 +19,7 @@ export default function DemoGuidePage() {
       <div className="mb-8 flex flex-wrap gap-2" aria-label={m.demo.status}>
         <Badge tone={isDemoMode ? 'warning' : 'success'}>{m.settings.dbStatus}: {isDemoMode ? m.settings.notConnected : m.settings.connected}</Badge>
         <Badge tone={ai ? 'success' : 'warning'}>{m.settings.aiStatus}: {ai == null ? m.settings.checking : ai ? m.settings.connected : m.settings.notConnected}</Badge>
-        <Badge tone={recognizer.supported ? 'success' : 'warning'}>Voice input: {recognizer.supported ? 'Web Speech API' : '—'}</Badge>
+        <Badge tone={recognizer.supported ? 'success' : 'warning'}>{m.demo.voiceInput}: {recognizer.supported ? m.settings.connected : m.settings.notConnected}</Badge>
       </div>
       <ol className="space-y-3">
         {m.demo.items.map((it, i) => (
@@ -30,7 +30,7 @@ export default function DemoGuidePage() {
                 <span className="block font-bold text-navy group-hover:underline">{it.t}</span>
                 <span className="block text-base text-muted">{it.d}</span>
               </span>
-              <ArrowRight className="mt-1 size-5 text-muted" aria-hidden />
+              <ArrowRight className="mt-1 size-5 text-muted rtl:-scale-x-100" aria-hidden />
             </Link>
           </li>
         ))}

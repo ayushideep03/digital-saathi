@@ -18,12 +18,34 @@ const RISK_STYLE: Record<RiskLevel, { cls: string; icon: typeof Info }> = {
   high: { cls: 'bg-danger-50 text-[#7a2b2b] border-danger', icon: ShieldAlert },
 };
 
-/** Fictional sample messages so evaluators can try the checker quickly. */
-const SAMPLES = [
-  'Dear Customer, your SBI account will be BLOCKED today. Update your KYC immediately: http://sbi-kyc-update.example.xyz Share OTP with our executive to avoid suspension.',
-  'Badhai ho! Aapne KBC lucky draw mein Rs 25,00,000 jeete hain. Prize lene ke liye processing fee Rs 4,999 turant bhejein. Kisi ko mat batana.',
-  'Hi Papa, I reached Delhi safely. Will call you in the evening after dinner.',
-];
+/** Fictional sample messages (two scams, one genuine) in each language, so anyone can try the checker quickly. */
+export const SAMPLES: Record<Lang, string[]> = {
+  en: [
+    'Dear Customer, your SBI account will be BLOCKED today. Update your KYC immediately: http://sbi-kyc-update.example.xyz Share OTP with our executive to avoid suspension.',
+    'Congratulations! You have won Rs 25,00,000 in the KBC lucky draw. Send the processing fee of Rs 4,999 immediately to claim the prize. Do not tell anyone.',
+    'Hi Papa, we reached Delhi safely. Will call you in the evening after dinner.',
+  ],
+  hi: [
+    'प्रिय ग्राहक, आपका SBI खाता आज ब्लॉक हो जाएगा। तुरंत KYC अपडेट करें: http://sbi-kyc-update.example.xyz खाता बचाने के लिए हमारे अधिकारी को OTP बताएँ।',
+    'बधाई हो! आपने KBC लकी ड्रॉ में ₹25,00,000 जीते हैं। इनाम पाने के लिए ₹4,999 प्रोसेसिंग फीस तुरंत भेजें। किसी को मत बताना।',
+    'पापा, हम दिल्ली ठीक से पहुँच गए हैं। शाम को खाने के बाद फ़ोन करेंगे।',
+  ],
+  hinglish: [
+    'Dear Customer, aapka SBI account aaj BLOCK ho jayega. Turant KYC update kijiye: http://sbi-kyc-update.example.xyz Account bachane ke liye hamare executive ko OTP bataiye.',
+    'Badhai ho! Aapne KBC lucky draw mein Rs 25,00,000 jeete hain. Prize lene ke liye processing fee Rs 4,999 turant bhejein. Kisi ko mat batana.',
+    'Papa, hum Delhi theek se pahunch gaye hain. Shaam ko khane ke baad phone karenge.',
+  ],
+  ur: [
+    'محترم صارف، آپ کا SBI اکاؤنٹ آج بلاک ہو جائے گا۔ فوراً KYC اپڈیٹ کریں: http://sbi-kyc-update.example.xyz اکاؤنٹ بچانے کے لیے ہمارے افسر کو OTP بتائیں۔',
+    'مبارک ہو! آپ نے KBC لکی ڈرا میں ₹25,00,000 جیتے ہیں۔ انعام لینے کے لیے ₹4,999 پروسیسنگ فیس فوراً بھیجیں۔ کسی کو مت بتانا۔',
+    'ابو، ہم دہلی خیریت سے پہنچ گئے ہیں۔ شام کو کھانے کے بعد فون کریں گے۔',
+  ],
+  gbm: [
+    'प्रिय ग्राहक, तुमरु SBI खाता आज ब्लॉक ह्वे जालु। जल्दी KYC अपडेट करा: http://sbi-kyc-update.example.xyz खाता बचौण खुणि हमरा अधिकारी थैं OTP बतावा।',
+    'बधै हो! तुमन KBC लकी ड्रॉ मा ₹25,00,000 जीतिन। इनाम लीण खुणि ₹4,999 प्रोसेसिंग फीस जल्दी भेजा। कै थैं नि बतौण।',
+    'बुबा जी, हम दिल्ली ठीक से पौंछि ग्यां। ब्यखुनी खाणु खै कै फोन करला।',
+  ],
+};
 
 export default function MessageCheckerPage() {
   const { m, lang } = useLang();
@@ -32,6 +54,7 @@ export default function MessageCheckerPage() {
   const [explainLang, setExplainLang] = useState<Lang>(lang);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ r: AnalysisResult; lang: Lang } | null>(null);
+  const requestId = useRef(0);
   const [ai, setAi] = useState<{ state: 'idle' | 'loading' | 'done' | 'unavailable' | 'error'; text?: string }>({ state: 'idle' });
   const resultRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -46,19 +69,22 @@ export default function MessageCheckerPage() {
     const r = analyzeMessage(msg);
     setResult({ r, lang: explainLang });
     requestAnimationFrame(() => resultRef.current?.focus());
-    if (!online) { setAi({ state: 'unavailable' }); return; }
-    setAi({ state: 'loading' });
+    // Only the latest check may show its explanation (an older, slower reply is ignored).
+    const reqId = ++requestId.current;
+    const show = (v: typeof ai) => { if (reqId === requestId.current) setAi(v); };
+    if (!online) { show({ state: 'unavailable' }); return; }
+    show({ state: 'loading' });
     try {
       const res = await fetch('/api/explain-message', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ message: msg, lang: explainLang }),
       });
       const body = await res.json();
-      if (body.configured === false) setAi({ state: 'unavailable' });
-      else if (body.explanation) setAi({ state: 'done', text: body.explanation });
-      else setAi({ state: 'error' });
+      if (body.configured === false) show({ state: 'unavailable' });
+      else if (body.explanation) show({ state: 'done', text: body.explanation });
+      else show({ state: 'error' });
     } catch {
-      setAi({ state: 'unavailable' });
+      show({ state: 'unavailable' });
     }
   };
 
@@ -78,7 +104,7 @@ export default function MessageCheckerPage() {
 
   return (
     <div>
-      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.safe.title}</Link>
+      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.safe.title}</Link>
       <PageHeader title={m.checker.title} desc={m.checker.desc} />
 
       <form onSubmit={onSubmit} noValidate className="rounded-lg border border-line bg-white p-5 sm:p-6">
@@ -97,14 +123,14 @@ export default function MessageCheckerPage() {
           {'clipboard' in navigator && (
             <Button type="button" variant="secondary" size="sm" onClick={paste}><ClipboardPaste className="size-4" aria-hidden /> {m.checker.paste}</Button>
           )}
-          {text && <Button type="button" variant="ghost" size="sm" onClick={() => { setText(''); setResult(null); setAi({ state: 'idle' }); }}><Eraser className="size-4" aria-hidden /> {m.checker.clear}</Button>}
+          {text && <Button type="button" variant="ghost" size="sm" onClick={() => { requestId.current++; setText(''); setResult(null); setAi({ state: 'idle' }); }}><Eraser className="size-4" aria-hidden /> {m.checker.clear}</Button>}
         </div>
 
         <details className="mt-4 text-base">
           <summary className="cursor-pointer font-semibold text-teal">{m.scams.example} ({m.common.demoBadge})</summary>
           <p className="mt-2 text-muted">{m.scams.exampleNote}</p>
           <ul className="mt-2 grid gap-2">
-            {SAMPLES.map((s, i) => (
+            {SAMPLES[lang].map((s, i) => (
               <li key={i}><button type="button" onClick={() => { setText(s); setError(''); }} className="w-full rounded-md border border-sand-300 bg-ivory p-3 text-start hover:border-navy/40">{s}</button></li>
             ))}
           </ul>

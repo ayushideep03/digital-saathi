@@ -30,7 +30,9 @@ function loadChat(): Turn[] {
 export default function AssistantPage() {
   const { m, lang } = useLang();
   const { prefs } = usePreferences();
-  const { speak, stop, hasVoice, speakingId, status: speakStatus, error: speakError } = useSpeaker();
+  const { speak, stop, hasVoice, speakingId, status: speakStatus, finishedId } = useSpeaker();
+  /** True while a question is being answered (blocks a second one, e.g. from the mic). */
+  const inFlight = useRef(false);
   /** Turn whose question was spoken: when its answer finishes playing, listen for the next question. */
   const voiceTurn = useRef<string | null>(null);
   const [params, setParams] = useSearchParams();
@@ -49,7 +51,7 @@ export default function AssistantPage() {
 
   const ask = useCallback(async (q: string, viaVoice = false) => {
     const question = q.trim();
-    if (!question) return;
+    if (!question || inFlight.current) return;
     if (question.length > 500) { setInputError(m.assistant.errors.tooLong); return; }
     setInputError('');
     stop();
@@ -57,8 +59,9 @@ export default function AssistantPage() {
     voiceTurn.current = viaVoice ? id : null;
     setTurns((t) => [...t, { id, question }]);
     setBusy(true);
+    inFlight.current = true;
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    const history = turns.flatMap((t) => (t.answer && !t.answer.noMatch ? [
+    const history = turns.filter((t) => t.answer && !t.answer.noMatch).slice(-3).flatMap((t) => (t.answer && !t.answer.noMatch ? [
       { role: 'user' as const, text: t.question },
       { role: 'assistant' as const, text: [t.answer.intro, ...t.answer.steps].join('\n') },
     ] : []));
@@ -69,6 +72,7 @@ export default function AssistantPage() {
     } catch (err) {
       if (err instanceof SensitiveDataError) setTurns((t) => t.map((x) => (x.id === id ? { ...x, question: '••••', error: 'sensitive' } : x)));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }, [lang, m, prefs.autoRead, prefs.geminiVoice, speak, stop, turns]);
@@ -77,15 +81,16 @@ export default function AssistantPage() {
 
   // Conversation flow: after reading the answer to a spoken question, listen again.
   // Phones that need a tap to start the mic simply wait for one (no error shown).
+  // Only when the answer was read to the end: pressing Stop or Clear never opens the mic.
   const wasSpeaking = useRef<string | null>(null);
   useEffect(() => {
     const prev = wasSpeaking.current;
     wasSpeaking.current = speakingId;
-    if (prev && prev === voiceTurn.current && speakingId === null && speakError?.id !== prev && voice.state === 'idle') {
+    if (prev && prev === voiceTurn.current && speakingId === null && finishedId === prev && voice.state === 'idle') {
       voiceTurn.current = null;
       voice.start(speechLocale[speakLang as Lang], true);
     }
-  }, [speakingId, speakError, voice, speakLang]);
+  }, [speakingId, finishedId, voice, speakLang]);
 
   // Arrive from the home page with ?listen=1 or ?q=...
   const handledParams = useRef(false);

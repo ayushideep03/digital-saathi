@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   const lang = isLang(body.lang) ? body.lang : 'en';
 
   try {
-    const { audio, type } = await synthesize(text, lang, body.slow === true, isVoiceId(body.voice) ? body.voice : undefined, isGeminiVoice(body.gvoice) ? body.gvoice : undefined);
+    const { audio, type } = await synthesize(text, lang, body.slow === true, isVoiceId(body.voice) ? body.voice : undefined, isGeminiVoice(body.gvoice) ? body.gvoice : undefined, body.provider === 'gemini');
     return new Response(audio, { status: 200, headers: { 'content-type': type, 'cache-control': 'private, max-age=86400' } });
   } catch (err) {
     const code = err instanceof TtsError ? err.code : 'failed';

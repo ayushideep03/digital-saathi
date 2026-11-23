@@ -40,7 +40,7 @@ export function Tap({ action, value, className, children, ...rest }: { action: s
 export function PhoneFrame({ label, children }: { label: string; children: ReactNode }) {
   const { lang } = useLang();
   return (
-    <div className="mx-auto w-full max-w-[340px]" {...langProps(lang)}>
+    <div className="mx-auto w-full max-w-[340px]" data-phone {...langProps(lang)}>
       <div role="region" aria-label={label} className="overflow-hidden rounded-[34px] border-[7px] border-navy bg-navy shadow-raised">
         <div className="flex items-center justify-between bg-white px-5 pb-1 pt-2 text-[0.75rem] font-bold text-ink" dir="ltr">
           <span>10:30</span>

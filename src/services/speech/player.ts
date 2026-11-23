@@ -28,6 +28,8 @@ export interface PlayerState {
   error: { id: string; code: SpeakErrorCode; why?: string } | null;
   /** 'cloud' = natural server voice, 'device' = browser voice. */
   engine: 'cloud' | 'device' | null;
+  /** Id of the last reading that played to its end (not stopped by the user). */
+  finishedId?: string | null;
 }
 
 /** Extra locales to try in the browser when the first has no voice. */
@@ -80,8 +82,10 @@ function saveCloudOff(until: number) {
   try { localStorage.setItem(CLOUD_OFF_KEY, String(until)); } catch { /* ignore */ }
 }
 
-/** Voice choices sent to the server. */
-export interface VoiceChoice { eleven?: string; gemini?: string }
+/** Voice choices sent to the server. `geminiOnly`: skip ElevenLabs (Gemini voice samples). */
+export interface VoiceChoice { eleven?: string; gemini?: string; geminiOnly?: boolean }
+
+const CACHE_BYTES = 20 * 1024 * 1024;
 
 class SpeechPlayer {
   state: PlayerState = { id: null, status: 'idle', error: null, engine: null };
@@ -89,6 +93,10 @@ class SpeechPlayer {
   private web = new WebSpeechSynth();
   private ctx: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
+  /** Settles the Web Audio clip promise (called by stop()). */
+  private settleSource: (() => void) | null = null;
+  /** Bytes held by the clip cache (kept under CACHE_BYTES). */
+  private cacheBytes = 0;
   private audio: HTMLAudioElement | null = null;
   private audioUnlocked = false;
   /** True while a clip plays through the <audio> fallback. */
@@ -210,7 +218,7 @@ class SpeechPlayer {
     setPlaybackSession();
     this.unlock();
     const token = ++this.token;
-    this.set({ id, status: 'loading', error: null });
+    this.set({ id, status: 'loading', error: null, finishedId: null });
 
     if (Date.now() > this.cloudOffUntil && navigator.onLine) {
       const parts = this.chunks(text);
@@ -230,7 +238,7 @@ class SpeechPlayer {
         if (token !== this.token) return;
         if (ok !== 'ended') { this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, why, true); return; }
       }
-      if (token === this.token) this.set({ id: null, status: 'idle' });
+      if (token === this.token) this.set({ id: null, status: 'idle', finishedId: id });
       return;
     }
     // Known to be unavailable: use the device voice straight away (still inside the tap).
@@ -251,11 +259,25 @@ class SpeechPlayer {
         } catch { /* fall through to <audio> */ }
         if (token !== this.token) return ['ended', ''];
         if (buffer) {
+          const clipBuffer = buffer;
           return new Promise((resolve) => {
             const src = ctx.createBufferSource();
-            src.buffer = buffer;
+            src.buffer = clipBuffer;
             src.connect(ctx.destination);
-            src.onended = () => { if (this.source === src) this.source = null; resolve(['ended', '']); };
+            let settled = false;
+            const settle = (r: [Outcome, string]) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(watchdog);
+              if (this.source === src) this.source = null;
+              this.settleSource = null;
+              resolve(r);
+            };
+            // stop() settles the clip too, so nothing waits forever.
+            this.settleSource = () => settle(['ended', '']);
+            // If the system suspends audio for good (call, screen lock), don't stay "playing" forever.
+            const watchdog = setTimeout(() => settle(['error', 'stalled']), clipBuffer.duration * 1000 + 8000);
+            src.onended = () => settle(['ended', '']);
             this.source = src;
             // If iPhone suspends audio mid-clip (scroll, notification), resume it.
             ctx.onstatechange = () => { if (this.source === src && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {}); };
@@ -289,46 +311,58 @@ class SpeechPlayer {
   /** fetchCloud with one retry (another voice model may answer), unless the voice is known to be used up. */
   private async fetchCloudRetry(text: string, lang: Lang, slow: boolean, voice: VoiceChoice): Promise<Clip | null> {
     const first = await this.fetchCloud(text, lang, slow, voice);
-    if (first || this.lastCloudError === 'quota' || this.cloudOffUntil === Infinity) return first;
+    if (first || this.lastCloudError === 'quota' || this.lastCloudError === 'timeout' || this.cloudOffUntil === Infinity) return first;
     await new Promise((r) => setTimeout(r, 800));
-    this.cloudOffUntil = 0; // a single failure should not block the retry
+    // Another part of the same reading may have learnt the voice is used up meanwhile.
+    if (this.lastCloudError === 'quota') return null;
     return this.fetchCloud(text, lang, slow, voice);
   }
 
   private async fetchCloud(text: string, lang: Lang, slow: boolean, voice: VoiceChoice): Promise<Clip | null> {
-    const key = `${voice.eleven ?? ''}|${voice.gemini ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
+    const key = `${voice.geminiOnly ? 'g' : ''}|${voice.eleven ?? ''}|${voice.gemini ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, lang, slow, voice: voice.eleven, gvoice: voice.gemini }),
+        body: JSON.stringify({ text, lang, slow, voice: voice.eleven, gvoice: voice.gemini, provider: voice.geminiOnly ? 'gemini' : undefined }),
+        // Never leave the button on "Preparing audio…" for long.
+        signal: AbortSignal.timeout(25_000),
       });
       if (!res.ok) this.lastCloudError = String(res.status);
-      if (res.status === 501 || res.status === 401) { this.cloudOffUntil = Infinity; return null; }
-      if (res.status === 503 || res.status === 429) {
+      if (res.status === 401) {
+        // The password session ended; reloadWhenLocked() (lib/relock) reloads the page.
+        return null;
+      }
+      if (res.status === 501) { this.cloudOffUntil = Infinity; return null; }
+      if (res.status >= 500 || res.status === 429) {
         // Out of daily allowance: skip for as long as the server says (max 6 h); otherwise 1 minute.
         const body = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number | null };
         const secs = body.error === 'tts_quota' && body.retryAfter ? Math.min(body.retryAfter, 6 * 3600) : 60;
         this.lastCloudError = body.error === 'tts_quota' ? 'quota' : String(res.status);
-        this.cloudOffUntil = Date.now() + secs * 1000;
+        this.cloudOffUntil = Math.max(this.cloudOffUntil, Date.now() + secs * 1000);
         saveCloudOff(this.cloudOffUntil);
         return null;
       }
       const type = res.headers.get('content-type') ?? '';
       if (!res.ok || !type.includes('audio')) { this.lastCloudError ||= 'not-audio'; return null; }
       const clip: Clip = { data: await res.arrayBuffer(), type };
-      if (this.cache.size > 40) {
+      // Keep the cache small on phones (clips are uncompressed WAV).
+      while (this.cache.size && this.cacheBytes + clip.data.byteLength > CACHE_BYTES) {
         const [first] = this.cache.keys();
-        const old = this.cache.get(first);
-        if (old?.url) URL.revokeObjectURL(old.url);
+        const old = this.cache.get(first)!;
+        if (old.url) URL.revokeObjectURL(old.url);
+        this.cacheBytes -= old.data.byteLength;
         this.cache.delete(first);
       }
       this.cache.set(key, clip);
+      this.cacheBytes += clip.data.byteLength;
       return clip;
-    } catch {
-      this.lastCloudError = 'network';
+    } catch (e) {
+      const timedOut = (e as { name?: string })?.name === 'TimeoutError';
+      this.lastCloudError = timedOut ? 'timeout' : 'network';
+      if (timedOut) { this.cloudOffUntil = Math.max(this.cloudOffUntil, Date.now() + 60_000); }
       return null;
     }
   }
@@ -341,7 +375,7 @@ class SpeechPlayer {
       fallbackLocales: FALLBACK_LOCALES[lang],
       rate: slow ? 0.8 : 0.95,
       onStart: () => { if (token === this.token) this.set({ status: 'playing', engine: 'device' }); },
-      onEnd: () => { if (token === this.token) this.set({ id: null, status: 'idle' }); },
+      onEnd: () => { if (token === this.token) this.set({ id: null, status: 'idle', finishedId: id }); },
       onError: (code) => {
         if (token !== this.token) return;
         const shown = code === 'failed' && afterWait ? 'tap-again' : code;
@@ -371,6 +405,7 @@ class SpeechPlayer {
   stop() {
     this.token++;
     if (this.source) { try { this.source.onended = null; this.source.stop(); } catch { /* already stopped */ } this.source = null; }
+    this.settleSource?.();
     this.mediaActive = false;
     if (this.audio) { this.audio.pause(); this.audio.onended = null; this.audio.onerror = null; }
     this.web.stop();

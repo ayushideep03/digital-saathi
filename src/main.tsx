@@ -6,10 +6,11 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { PreferencesProvider } from '@/context/PreferencesContext';
 import { AuthProvider } from '@/context/AuthContext';
 import '@/styles/index.css';
-import { enforcePasswordOnReturn } from '@/lib/relock';
+import { enforcePasswordOnReturn, reloadWhenLocked } from '@/lib/relock';
 
 registerSW({ immediate: true });
 enforcePasswordOnReturn();
+reloadWhenLocked();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

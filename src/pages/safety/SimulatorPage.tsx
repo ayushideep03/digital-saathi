@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, XCircle, RotateCcw, MessageCircle, Phone, QrCode, Mail, MessageSquare, ArrowRight } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
@@ -21,21 +21,27 @@ export default function SimulatorPage() {
   const s = simulatorScenarios[index];
   const Icon = CHANNEL_ICON[s.channel];
 
+  // Keep keyboard and screen-reader focus: to the feedback after a choice,
+  // to the next scenario's title after "Next".
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const choose = (i: number) => {
     if (choice !== null) return;
     setChoice(i);
     if (s.choices[i].safe) setScore((x) => x + 1);
+    requestAnimationFrame(() => feedbackRef.current?.focus());
   };
   const next = () => {
     if (index + 1 >= total) { setFinished(true); return; }
     setIndex(index + 1);
     setChoice(null);
+    requestAnimationFrame(() => titleRef.current?.focus());
   };
   const restart = () => { setIndex(0); setChoice(null); setScore(0); setFinished(false); };
 
   return (
     <div>
-      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5" aria-hidden /> {m.safe.title}</Link>
+      <Link to="/safe" className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal"><ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.safe.title}</Link>
       <PageHeader title={m.simulator.title} desc={m.simulator.desc} />
       <Notice tone="neutral" className="mb-6">{m.simulator.disclaimer}</Notice>
 
@@ -55,7 +61,7 @@ export default function SimulatorPage() {
             <p className="font-semibold text-muted">{f(m.simulator.scenarioOf, { n: index + 1, total })}</p>
             <div className="w-40"><ProgressBar value={(index / total) * 100} label={f(m.simulator.scenarioOf, { n: index + 1, total })} /></div>
           </div>
-          <h2 id="scenario-title" className="mb-4 text-[1.5rem] font-bold">{tl(s.title)}</h2>
+          <h2 id="scenario-title" ref={titleRef} tabIndex={-1} className="mb-4 text-[1.5rem] font-bold focus:outline-none">{tl(s.title)}</h2>
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
             {/* Simulated phone screen */}
@@ -104,7 +110,7 @@ export default function SimulatorPage() {
               </fieldset>
 
               {choice !== null && (
-                <div className="mt-5 space-y-4" aria-live="polite">
+                <div ref={feedbackRef} tabIndex={-1} className="mt-5 space-y-4 focus:outline-none" aria-live="polite">
                   <Notice tone={s.choices[choice].safe ? 'success' : 'danger'} title={s.choices[choice].safe ? m.simulator.safeChoice : m.simulator.unsafeChoice}>
                     {tl(s.choices[choice].feedback)}
                   </Notice>
@@ -112,7 +118,7 @@ export default function SimulatorPage() {
                     <p className="font-bold text-navy">{m.simulator.takeaway}</p>
                     <p>{tl(s.lesson)}</p>
                   </div>
-                  <Button onClick={next}>{index + 1 >= total ? m.simulator.finish : m.simulator.next} <ArrowRight className="size-5" aria-hidden /></Button>
+                  <Button onClick={next}>{index + 1 >= total ? m.simulator.finish : m.simulator.next} <ArrowRight className="size-5 rtl:-scale-x-100" aria-hidden /></Button>
                 </div>
               )}
             </div>

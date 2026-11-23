@@ -29,7 +29,7 @@ export default function LearnPage() {
           <span className="block text-[1.1875rem] font-bold text-navy group-hover:underline">{m.path.navLabel}</span>
           <span className="block text-base text-muted">{m.path.desc}</span>
         </span>
-        <ChevronRight className="size-6 text-muted" aria-hidden />
+        <ChevronRight className="size-6 text-muted rtl:-scale-x-100" aria-hidden />
       </Link>
       <Link to="/practice" className="group mb-6 flex items-center gap-4 rounded-lg bg-teal-50 p-5 hover:bg-teal-50/70">
         <Hand className="size-8 shrink-0 text-teal" aria-hidden />
@@ -37,7 +37,7 @@ export default function LearnPage() {
           <span className="block text-[1.1875rem] font-bold text-navy group-hover:underline">{m.practice.homeTitle}</span>
           <span className="block text-base text-muted">{m.practice.homeDesc}</span>
         </span>
-        <ChevronRight className="size-6 text-muted" aria-hidden />
+        <ChevronRight className="size-6 text-muted rtl:-scale-x-100" aria-hidden />
       </Link>
 
       <ol className="space-y-4">

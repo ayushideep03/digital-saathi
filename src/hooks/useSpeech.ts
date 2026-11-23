@@ -26,6 +26,8 @@ export function useSpeaker() {
     status: state.status,
     error: state.error,
     engine: state.engine,
+    /** Id of the last reading that finished on its own (not stopped). */
+    finishedId: state.finishedId ?? null,
     speak,
     stop,
     sample,

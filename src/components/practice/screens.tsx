@@ -4,7 +4,7 @@
  * would show at that point. Every word on screen is in the selected language
  * (see content/practiceText.ts).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Phone, Contact, MessageCircle, Camera, Settings, Play, IndianRupee, Image as ImageIcon, QrCode, Bell, ShieldCheck,
   CheckCircle2, Plus, Search, Send, CheckCheck, Download, Star, Monitor, Type, ChevronRight, User, Ban, X,
@@ -14,6 +14,7 @@ import type { PracticeSim } from '@/content/practice';
 import { pt, type PTKey } from '@/content/practiceText';
 import { useLang } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
+import { digitsOf } from '@/lib/digits';
 
 /** Practice label in the selected language. */
 function useP() {
@@ -396,6 +397,13 @@ function OnlineForm({ step }: { step: number }) {
   const [mobile, setMobile] = useState('');
   const [district, setDistrict] = useState('');
   const [agree, setAgree] = useState(false);
+  // If a field was already filled before its step came up, accept it as soon as the step begins.
+  useEffect(() => {
+    if (step === 1 && digitsOf(mobile).length === 10) act('mobile', digitsOf(mobile));
+    else if (step === 2 && district) act('district', district);
+    else if (step === 3 && agree) act('agree');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the step changes
+  }, [step]);
   if (step === 5) {
     return (
       <Center>
@@ -411,14 +419,14 @@ function OnlineForm({ step }: { step: number }) {
     <div>
       <AppBar title={p('formTitle')} color="bg-navy" />
       <p className="bg-softblue px-4 py-2 text-[0.75rem] text-navy">{p('practiceForm')}</p>
-      <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); act('submit', name && mobile.replace(/\D/g, '').length === 10 && district && agree ? 'ok' : ''); }}>
+      <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); act('submit', name.trim().length >= 2 && digitsOf(mobile).length === 10 && district && agree ? 'ok' : ''); }}>
         <label className="block"><span className="text-[0.8125rem] font-semibold">{p('fullName')} *</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim().length >= 3 && step === 0) act('name', name); }}
+          <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim().length >= 2 && step === 0) act('name', name); }}
             className={cn(field, hintClass(hint === 'name'))} autoComplete="off" />
         </label>
         <label className="block"><span className="text-[0.8125rem] font-semibold">{p('mobile')} *</span>
-          <input value={mobile} inputMode="numeric" dir="ltr" onFocus={() => { if (step === 0 && name.trim().length >= 3) act('name', name); }}
-            onChange={(e) => { setMobile(e.target.value); if (step === 1 && e.target.value.replace(/\D/g, '').length === 10) act('mobile', e.target.value); }}
+          <input value={mobile} inputMode="numeric" dir="ltr" onFocus={() => { if (step === 0 && name.trim().length >= 2) act('name', name); }}
+            onChange={(e) => { setMobile(e.target.value); if (step === 1 && digitsOf(e.target.value).length === 10) act('mobile', digitsOf(e.target.value)); }}
             className={cn(field, hintClass(hint === 'mobile'))} autoComplete="off" />
         </label>
         <label className="block"><span className="text-[0.8125rem] font-semibold">{p('district')} *</span>
@@ -450,8 +458,7 @@ export const SCREENS: Record<PracticeSim['id'], (p: { step: number }) => ReactNo
 /** Validates the value reported with an action, where a step needs specific input. */
 export function validAction(simId: PracticeSim['id'], expect: string, value?: string): boolean {
   // Accept numbers typed with Devanagari or Urdu digits too.
-  const normalised = (value ?? '').replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d))).replace(/[۰-۹٠-٩]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d) >= 0 ? '۰۱۲۳۴۵۶۷۸۹'.indexOf(d) : '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const digits = normalised.replace(/\D/g, '');
+  const digits = digitsOf(value ?? '');
   if (simId === 'upi-pay' && expect === 'amount') return digits === '50';
   if (simId === 'upi-pay' && expect === 'pin') return digits === '1234';
   if (expect === 'name') return (value ?? '').trim().length >= 2;

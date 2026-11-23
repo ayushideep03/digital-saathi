@@ -19,7 +19,7 @@ export default function LessonPage() {
   const { lessonId } = useParams();
   const { m, f, tl } = useLang();
   const { userId } = useAuth();
-  const { byLesson, update, loading } = useProgress();
+  const { byLesson, update, loading, error: progressError } = useProgress();
   const lesson = lessonId ? getLesson(lessonId) : undefined;
   const [orderSolved, setOrderSolved] = useState(false);
   const logged = useRef<string | null>(null);
@@ -28,14 +28,15 @@ export default function LessonPage() {
 
   // Record a learning session and mark the lesson as started.
   useEffect(() => {
-    if (!lesson || !userId || loading || logged.current === lesson.id) return;
+    if (!lesson || !userId || loading || progressError || logged.current === lesson.id) return;
     logged.current = lesson.id;
     store.logSession(userId, lesson.id).catch(() => {});
     // Remember when it was opened (for "Continue learning" and "Recently viewed").
     const viewedAt = new Date().toISOString();
-    update(lesson.id, !p || p.completionStatus === 'not_started' ? { completionStatus: 'in_progress', viewedAt } : { viewedAt });
+    // The store decides the status: a finished lesson is never set back to "in progress".
+    update(lesson.id, { viewedAt }, { onCreate: { completionStatus: 'in_progress' }, startLesson: true });
     setOrderSolved(false);
-  }, [lesson, userId, loading, p, update]);
+  }, [lesson, userId, loading, progressError, update]);
 
   if (!lesson) return <NotFoundPage />;
   const next = nextLessonAfter(lesson.id);
@@ -53,7 +54,7 @@ export default function LessonPage() {
   return (
     <article>
       <Link to={`/learn/${lesson.moduleId}`} className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal">
-        <ArrowLeft className="size-5" aria-hidden /> {m.modules[lesson.moduleId].name}
+        <ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden /> {m.modules[lesson.moduleId].name}
       </Link>
 
       <header className="grid items-center gap-6 border-b border-line pb-8 md:grid-cols-[1fr_200px]">
@@ -148,7 +149,7 @@ export default function LessonPage() {
         <div className="mt-5 flex flex-wrap gap-3">
           {next && (
             <Button asChild variant={completed ? 'primary' : 'secondary'}>
-              <Link to={`/lesson/${next.id}`}>{m.lesson.nextLesson}: {tl(next.title)} <ArrowRight className="size-5" aria-hidden /></Link>
+              <Link to={`/lesson/${next.id}`}>{m.lesson.nextLesson}: {tl(next.title)} <ArrowRight className="size-5 rtl:-scale-x-100" aria-hidden /></Link>
             </Button>
           )}
           <Button asChild variant="ghost"><Link to={`/learn/${lesson.moduleId}`}>{m.lesson.backToModule}</Link></Button>

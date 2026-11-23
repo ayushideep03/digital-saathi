@@ -98,7 +98,7 @@ export default function ProgressPage() {
                   <ui.icon className={`mt-0.5 size-6 shrink-0 ${level === 'demonstrated' ? 'text-success' : level === 'notStarted' ? 'text-sand-300' : 'text-teal'}`} aria-hidden />
                   <div>
                     <p className="font-bold text-navy">{m.progress.skills[skill]}</p>
-                    {lesson && <Link to={`/lesson/${lesson.id}`} className="text-base font-semibold text-teal underline-offset-4 hover:underline">{tl(lesson.title)}</Link>}
+                    {lesson && <Link to={`/lesson/${lesson.id}`} className="inline-flex min-h-11 items-center text-base font-semibold text-teal underline-offset-4 hover:underline">{tl(lesson.title)}</Link>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 sm:justify-end">
