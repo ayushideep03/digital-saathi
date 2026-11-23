@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarDays, CheckCircle2, MapPin, Send, Users } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Loader2, MapPin, Send, Users } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/hooks/useData';
@@ -189,7 +189,11 @@ function WorkshopForm() {
       </div>
       <ConsentBox id="ws-consent" checked={consent} onChange={setConsent} error={errors.consent} />
       {action.failed && <Notice tone="danger" role="alert">{m.common.errorGeneric}</Notice>}
-      <Button type="submit" variant="secondary" disabled={action.busy}><Users className="size-5" aria-hidden /> {m.help.workshopSubmit}</Button>
+      {/* Main action of the form: full width, large and high-contrast (white on navy). */}
+      <Button type="submit" variant="primary" size="lg" disabled={action.busy} aria-busy={action.busy}
+        className="min-h-16 w-full text-[1.1875rem] font-bold ring-2 ring-navy ring-offset-2 disabled:opacity-80">
+        {action.busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <Users className="size-6" aria-hidden />} {m.help.workshopSubmit}
+      </Button>
     </form>
   );
 }
