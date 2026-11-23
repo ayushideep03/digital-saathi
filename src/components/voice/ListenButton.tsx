@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useSpeaker } from '@/hooks/useSpeech';
 import { useLang } from '@/context/LanguageContext';
 import type { Lang } from '@/types/content';
+import { cn } from '@/lib/utils';
 
 /** Read-aloud toggle with loading and error states. */
 export function ListenButton({ id, text, lang, label, size = 'sm', variant = 'secondary' }: {
@@ -21,8 +22,8 @@ export function ListenButton({ id, text, lang, label, size = 'sm', variant = 'se
         {loading ? m.common.audioLoading : active ? m.common.stop : label ?? m.common.listen}
       </Button>
       {myError && (
-        <span role="alert" className="max-w-xs text-[0.9375rem] font-semibold text-danger">
-          {myError === 'no-voice' ? m.common.noVoice : m.common.audioError}
+        <span role="alert" className={cn('max-w-xs text-[0.9375rem] font-semibold', myError === 'tap-again' ? 'text-[#6b4510]' : 'text-danger')}>
+          {myError === 'no-voice' ? m.common.noVoice : myError === 'tap-again' ? m.common.tapAgain : m.common.audioError}
           {error?.why && <span className="mt-0.5 block text-[0.75rem] font-normal text-muted" dir="ltr">({error.why})</span>}
         </span>
       )}

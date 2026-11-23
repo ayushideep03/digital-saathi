@@ -4,6 +4,8 @@
  * Order: ElevenLabs (if configured and has credits) → Gemini TTS (if a Gemini
  * key is set). If neither works the client uses the browser's built-in voice.
  */
+import { DEFAULT_ELEVEN_VOICE, DEFAULT_GEMINI_VOICE } from '../src/services/speech/geminiVoices.js';
+
 type Lang = 'en' | 'hi' | 'hinglish' | 'ur' | 'gbm';
 
 export class TtsError extends Error {
@@ -17,7 +19,7 @@ export function ttsConfigured(): boolean {
 /* ---------------- ElevenLabs ---------------- */
 
 /** Multilingual voice (English, Hindi, Urdu). Override with ELEVENLABS_VOICE_ID. */
-const ELEVEN_DEFAULT_VOICE = 'EXAVITQu4vr4xnSDxMaL';
+const ELEVEN_DEFAULT_VOICE = DEFAULT_ELEVEN_VOICE.female;
 /** When the quota is used up, skip ElevenLabs for a while instead of failing every request. */
 let elevenPausedUntil = 0;
 
@@ -57,7 +59,7 @@ async function elevenLabs(text: string, lang: Lang, slow: boolean, voiceId?: str
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     if (body.includes('quota_exceeded')) {
-      elevenPausedUntil = Date.now() + 30 * 60_000;
+      elevenPausedUntil = Date.now() + 6 * 3600_000;
       throw new TtsError('quota', 'ElevenLabs quota used up');
     }
     if (res.status === 401 || res.status === 403) throw new TtsError('auth', 'ElevenLabs key rejected');
@@ -75,7 +77,7 @@ async function elevenLabs(text: string, lang: Lang, slow: boolean, voiceId?: str
 const GEMINI_TTS_MODELS = () => (process.env.GEMINI_TTS_MODEL
   ? [process.env.GEMINI_TTS_MODEL]
   : ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']);
-const GEMINI_VOICE = () => process.env.GEMINI_TTS_VOICE || 'Kore';
+const GEMINI_VOICE = () => process.env.GEMINI_TTS_VOICE || DEFAULT_GEMINI_VOICE;
 
 /** Builds a 16-bit mono WAV file from PCM samples. */
 function wavFile(samples: Int16Array, sampleRate: number): ArrayBuffer {
@@ -138,11 +140,11 @@ export function smooth(samples: Int16Array, rate: number): Int16Array {
 /** Models out of daily/minute allowance, skipped until this time. */
 const geminiPausedUntil = new Map<string, number>();
 
-async function geminiTts(text: string): Promise<{ audio: ArrayBuffer; type: string }> {
+async function geminiTts(text: string, voice: string): Promise<{ audio: ArrayBuffer; type: string }> {
   let last: unknown = new TtsError('quota', 'All Gemini voice models are out of allowance');
   for (const model of GEMINI_TTS_MODELS()) {
     if ((geminiPausedUntil.get(model) ?? 0) > Date.now()) continue;
-    try { return await geminiTtsWith(model, text); } catch (err) {
+    try { return await geminiTtsWith(model, text, voice); } catch (err) {
       last = err;
       // Try the next model on a rate limit or a model error; stop on a bad key.
       if (err instanceof TtsError && err.code === 'auth') break;
@@ -151,7 +153,7 @@ async function geminiTts(text: string): Promise<{ audio: ArrayBuffer; type: stri
   throw last;
 }
 
-async function geminiTtsWith(model: string, text: string): Promise<{ audio: ArrayBuffer; type: string }> {
+async function geminiTtsWith(model: string, text: string, voice: string): Promise<{ audio: ArrayBuffer; type: string }> {
   // Only the text is sent: any instruction in the prompt risks being read aloud.
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
@@ -160,7 +162,7 @@ async function geminiTtsWith(model: string, text: string): Promise<{ audio: Arra
       contents: [{ parts: [{ text }] }],
       generationConfig: {
         responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE() } } },
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
       },
     }),
     signal: AbortSignal.timeout(20_000),
@@ -187,23 +189,41 @@ async function geminiTtsWith(model: string, text: string): Promise<{ audio: Arra
 /** Recently made clips (per server instance), so repeated text does not use up the voice allowance. */
 const recent = new Map<string, { audio: ArrayBuffer; type: string }>();
 
-export async function synthesize(text: string, lang: Lang, slow: boolean, voiceId?: string): Promise<{ audio: ArrayBuffer; type: string }> {
-  const key = `${voiceId ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
+/**
+ * Seconds until a natural voice may be available again, when every provider is
+ * paused (quota used up). Null if one could work now.
+ */
+export function voiceRetryAfter(): number | null {
+  const now = Date.now();
+  const waits: number[] = [];
+  if (process.env.ELEVENLABS_API_KEY) { if (elevenPausedUntil <= now) return null; waits.push(elevenPausedUntil - now); }
+  if (process.env.GEMINI_API_KEY) {
+    for (const m of GEMINI_TTS_MODELS()) {
+      const until = geminiPausedUntil.get(m) ?? 0;
+      if (until <= now) return null;
+      waits.push(until - now);
+    }
+  }
+  return waits.length ? Math.ceil(Math.min(...waits) / 1000) : null;
+}
+
+export async function synthesize(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string): Promise<{ audio: ArrayBuffer; type: string }> {
+  const key = `${voiceId ?? ''}|${geminiVoice ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
   const hit = recent.get(key);
   if (hit) return hit;
-  const clip = await synthesizeFresh(text, lang, slow, voiceId);
+  const clip = await synthesizeFresh(text, lang, slow, voiceId, geminiVoice);
   recent.set(key, clip);
   if (recent.size > 80) recent.delete(recent.keys().next().value!);
   return clip;
 }
 
-async function synthesizeFresh(text: string, lang: Lang, slow: boolean, voiceId?: string): Promise<{ audio: ArrayBuffer; type: string }> {
+async function synthesizeFresh(text: string, lang: Lang, slow: boolean, voiceId?: string, geminiVoice?: string): Promise<{ audio: ArrayBuffer; type: string }> {
   let lastError: unknown = new TtsError('not_configured', 'No voice provider configured');
   if (process.env.ELEVENLABS_API_KEY && Date.now() > elevenPausedUntil) {
     try { return await elevenLabs(text, lang, slow, voiceId); } catch (err) { lastError = err; }
   }
   if (process.env.GEMINI_API_KEY) {
-    try { return await geminiTts(text); } catch (err) { lastError = err; }
+    try { return await geminiTts(text, geminiVoice || GEMINI_VOICE()); } catch (err) { lastError = err; }
   }
   throw lastError instanceof TtsError ? lastError : new TtsError('failed', String(lastError));
 }

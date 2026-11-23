@@ -20,7 +20,8 @@ export interface SpeechRecognizer {
   abort(): void;
 }
 
-export type SpeakErrorCode = 'not-supported' | 'no-voice' | 'failed';
+/** 'tap-again': the phone blocked its voice because it started after a wait; a new tap works. */
+export type SpeakErrorCode = 'not-supported' | 'no-voice' | 'failed' | 'tap-again';
 
 export interface SpeakOptions {
   locale: string;

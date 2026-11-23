@@ -22,9 +22,9 @@ export const knowledgeBase: KnowledgeEntry[] = [
     answer: t(
       'Sure! You can send a photo on WhatsApp in a few taps.',
       'ज़रूर! WhatsApp पर फ़ोटो कुछ ही टैप में भेज सकते हैं।',
-      'Bilkul! Main aapko step by step samjhata hoon, WhatsApp par photo bhejna bahut aasaan hai.',
+      'Bilkul! Chaliye step by step dekhte hain, WhatsApp par photo bhejna bahut aasaan hai.',
       'ضرور! واٹس ایپ پر آپ چند ٹیپ میں تصویر بھیج سکتے ہیں۔',
-      'ठीक च! WhatsApp मा फोटु भेजण भौत सौंगु च। मि तुम थैं एक-एक कदम बतौंदु।',
+      'ठीक च! WhatsApp मा फोटु भेजण भौत सौंगु च। चला, एक-एक कदम देखदां।',
     ),
     steps: [
       t('Open WhatsApp and tap the chat of the person.', 'WhatsApp खोलें और उस व्यक्ति की चैट पर टैप करें।', 'WhatsApp kholein aur us vyakti ki chat par tap karein.', 'واٹس ایپ کھولیں اور اس شخص کی چیٹ پر ٹیپ کریں۔', 'WhatsApp खोला अर वे मनखी की चैट मा टैप करा।'),

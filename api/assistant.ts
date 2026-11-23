@@ -37,7 +37,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!aiConfigured()) return json(matchKnowledge(question, lang));
 
   try {
-    return json(await ask(question, lang, history));
+    return json(await ask(question, lang, history, body.persona === 'male' ? 'male' : 'female'));
   } catch (err) {
     console.error('assistant_ai_error', describeError(err));
     return json({ ...matchKnowledge(question, lang), fallback: true });

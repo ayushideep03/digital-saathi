@@ -8,6 +8,7 @@ import { useSpeaker } from '@/hooks/useSpeech';
 import { askAssistant, SensitiveDataError, type AssistantResult } from '@/services/ai/assistantClient';
 import { speechLocale, langProps } from '@/services/translation';
 import { MicButton } from '@/components/voice/MicButton';
+import { geminiVoiceGender } from '@/services/speech/geminiVoices';
 import { AnswerView, answerSpeechText } from '@/components/voice/AnswerView';
 import { Button } from '@/components/ui/button';
 import { Notice, PageHeader, Panel, inputClass } from '@/components/ui/misc';
@@ -61,7 +62,7 @@ export default function AssistantPage() {
       { role: 'assistant' as const, text: [t.answer.intro, ...t.answer.steps].join('\n') },
     ] : []));
     try {
-      const answer = await askAssistant(question, lang, history);
+      const answer = await askAssistant(question, lang, history, geminiVoiceGender(prefs.geminiVoice));
       setTurns((t) => t.map((x) => (x.id === id ? { ...x, answer } : x)));
       if (prefs.autoRead && !answer.noMatch) speak(id, answerSpeechText(answer), answer.language);
     } catch (err) {
@@ -69,7 +70,7 @@ export default function AssistantPage() {
     } finally {
       setBusy(false);
     }
-  }, [lang, m, prefs.autoRead, speak, stop, turns]);
+  }, [lang, m, prefs.autoRead, prefs.geminiVoice, speak, stop, turns]);
 
   const voice = useVoiceInput((heard) => ask(heard, true));
 

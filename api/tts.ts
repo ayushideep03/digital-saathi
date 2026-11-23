@@ -1,6 +1,7 @@
 /** POST /api/tts — natural voice audio for a short piece of text (ElevenLabs, then Gemini). */
 import { cleanText, clientIp, isLang, json, rateLimit, readJson } from '../server/http.js';
-import { isVoiceId, synthesize, TtsError, ttsConfigured } from '../server/tts.js';
+import { isVoiceId, synthesize, TtsError, ttsConfigured, voiceRetryAfter } from '../server/tts.js';
+import { isGeminiVoice } from '../src/services/speech/geminiVoices.js';
 
 export async function POST(req: Request): Promise<Response> {
   if (!ttsConfigured()) return json({ error: 'tts_not_configured' }, 501);
@@ -18,12 +19,14 @@ export async function POST(req: Request): Promise<Response> {
   const lang = isLang(body.lang) ? body.lang : 'en';
 
   try {
-    const { audio, type } = await synthesize(text, lang, body.slow === true, isVoiceId(body.voice) ? body.voice : undefined);
+    const { audio, type } = await synthesize(text, lang, body.slow === true, isVoiceId(body.voice) ? body.voice : undefined, isGeminiVoice(body.gvoice) ? body.gvoice : undefined);
     return new Response(audio, { status: 200, headers: { 'content-type': type, 'cache-control': 'private, max-age=86400' } });
   } catch (err) {
     const code = err instanceof TtsError ? err.code : 'failed';
     console.error('tts_error', code);
-    // 503 tells the client to use the browser voice instead.
-    return json({ error: `tts_${code}` }, 503);
+    // 503 tells the client to use the browser voice instead. When every natural
+    // voice is out of allowance, say for how long so the phone stops asking.
+    const retry = voiceRetryAfter();
+    return json({ error: retry ? 'tts_quota' : `tts_${code}`, retryAfter: retry }, 503, retry ? { 'retry-after': String(retry) } : {});
   }
 }

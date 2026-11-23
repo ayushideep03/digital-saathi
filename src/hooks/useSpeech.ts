@@ -3,6 +3,7 @@ import { player, type PlayerState } from '@/services/speech/player';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useLang } from '@/context/LanguageContext';
 import type { Lang } from '@/types/content';
+import { DEFAULT_ELEVEN_VOICE, geminiVoiceGender } from '@/services/speech/geminiVoices';
 
 /** Read-aloud controls bound to the shared player. */
 export function useSpeaker() {
@@ -13,8 +14,8 @@ export function useSpeaker() {
   useEffect(() => player.subscribe(setState), []);
 
   const speak = useCallback((id: string, text: string, l: Lang = lang) => {
-    void player.play(id, text, l, prefs.voiceRate === 'slow', prefs.voiceId);
-  }, [lang, prefs.voiceRate, prefs.voiceId]);
+    void player.play(id, text, l, prefs.voiceRate === 'slow', { eleven: prefs.voiceId ?? DEFAULT_ELEVEN_VOICE[geminiVoiceGender(prefs.geminiVoice)], gemini: prefs.geminiVoice });
+  }, [lang, prefs.voiceRate, prefs.voiceId, prefs.geminiVoice]);
   const stop = useCallback(() => player.stop(), []);
   const sample = useCallback((id: string, url: string) => { void player.sample(id, url); }, []);
 

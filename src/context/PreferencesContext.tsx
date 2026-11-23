@@ -10,6 +10,8 @@ export interface Preferences {
   autoRead: boolean;
   /** Chosen ElevenLabs voice id (undefined = the default voice). */
   voiceId?: string;
+  /** Chosen Gemini voice (undefined = the default warm female voice). */
+  geminiVoice?: string;
 }
 
 const DEFAULTS: Preferences = { textSize: 'normal', highContrast: false, reduceMotion: false, voiceRate: 'normal', autoRead: true };

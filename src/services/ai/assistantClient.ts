@@ -16,7 +16,8 @@ function localLang(question: string, uiLang: Lang): Lang {
  * Ask the assistant. Uses the backend AI when reachable; otherwise answers
  * from the built-in guide and labels the answer accordingly.
  */
-export async function askAssistant(question: string, uiLang: Lang, history: { role: 'user' | 'assistant'; text: string }[]): Promise<AssistantResult> {
+/** `persona`: gender of the chosen voice, so Saathi's grammar matches it. */
+export async function askAssistant(question: string, uiLang: Lang, history: { role: 'user' | 'assistant'; text: string }[], persona: 'female' | 'male' = 'female'): Promise<AssistantResult> {
   if (containsSensitiveData(question)) throw new SensitiveDataError();
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -27,7 +28,7 @@ export async function askAssistant(question: string, uiLang: Lang, history: { ro
     const res = await fetch('/api/assistant', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, uiLang, history }),
+      body: JSON.stringify({ question, uiLang, history, persona }),
     });
     if (res.status === 400) {
       const body = await res.json().catch(() => ({}));

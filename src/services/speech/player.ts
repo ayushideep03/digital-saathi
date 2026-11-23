@@ -72,6 +72,17 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
 
 interface Clip { data: ArrayBuffer; type: string; url?: string }
 
+const CLOUD_OFF_KEY = 'ds.voice.cloudOff';
+function readCloudOff(): number {
+  try { return Number(localStorage.getItem(CLOUD_OFF_KEY)) || 0; } catch { return 0; }
+}
+function saveCloudOff(until: number) {
+  try { localStorage.setItem(CLOUD_OFF_KEY, String(until)); } catch { /* ignore */ }
+}
+
+/** Voice choices sent to the server. */
+export interface VoiceChoice { eleven?: string; gemini?: string }
+
 class SpeechPlayer {
   state: PlayerState = { id: null, status: 'idle', error: null, engine: null };
   private listeners = new Set<(s: PlayerState) => void>();
@@ -82,8 +93,12 @@ class SpeechPlayer {
   private audioUnlocked = false;
   private silent = '';
   private cache = new Map<string, Clip>();
-  /** Time until which the server voice is skipped (not configured, quota or rate limit). */
-  private cloudOffUntil = 0;
+  /**
+   * Time until which the server voice is skipped (not configured, quota or rate
+   * limit). Saved, so after a refresh taps go straight to the phone's voice —
+   * which works on iPhone only when it starts inside the tap.
+   */
+  private cloudOffUntil = readCloudOff();
   private lastCloudError = '';
   private token = 0;
 
@@ -93,10 +108,20 @@ class SpeechPlayer {
     this.audio.preload = 'auto';
     this.audio.setAttribute('playsinline', '');
     this.silent = silentWav();
-    // Also unlock on the very first tap anywhere, so automatic read-aloud works later.
-    const unlock = () => this.unlock();
+    // Also unlock on taps anywhere, so automatic read-aloud works later — but
+    // never while something is playing: on iPhone, touching the audio system
+    // mid-playback cuts off the current speech (a scroll or stray tap stopped it).
+    // Once everything is unlocked the listener removes itself.
+    const unlock = () => {
+      if (this.state.status !== 'idle') return;
+      this.unlock();
+      if (this.audioUnlocked && this.ctx?.state === 'running') {
+        window.removeEventListener('pointerdown', unlock, { capture: true });
+        window.removeEventListener('keydown', unlock, { capture: true });
+      }
+    };
     window.addEventListener('pointerdown', unlock, { capture: true });
-    window.addEventListener('keydown', unlock, { once: true, capture: true });
+    window.addEventListener('keydown', unlock, { capture: true });
   }
 
   get supported() { return typeof window !== 'undefined' && (!!this.audio || this.web.supported); }
@@ -110,7 +135,7 @@ class SpeechPlayer {
     if (AC) {
       try {
         if (!this.ctx) this.ctx = new AC();
-        if (this.ctx.state !== 'running') {
+        if (this.ctx.state !== 'running' && !(this.state.status !== 'idle' && this.state.engine === 'device')) {
           void this.ctx.resume().catch(() => {});
           // A tiny silent buffer started inside the tap is what unlocks older iPhones.
           const b = this.ctx.createBuffer(1, 1, 22050);
@@ -166,7 +191,7 @@ class SpeechPlayer {
   }
 
   /** Call from a tap handler (not after an await) so phones allow the sound. */
-  async play(id: string, text: string, lang: Lang, slow: boolean, voice?: string) {
+  async play(id: string, text: string, lang: Lang, slow: boolean, voice: VoiceChoice = {}) {
     this.stop();
     setPlaybackSession();
     this.unlock();
@@ -180,14 +205,15 @@ class SpeechPlayer {
         const clip = await next;
         if (token !== this.token) return;
         if (!clip) {
-          // Server voice unavailable: read the rest with the device voice.
-          this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, `cloud:${this.lastCloudError}`);
+          // Server voice unavailable: read the rest with the device voice. This
+          // starts after a wait, so a phone may refuse it; then ask for one more tap.
+          this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, `cloud:${this.lastCloudError}`, true);
           return;
         }
         if (i + 1 < parts.length) next = this.fetchCloud(parts[i + 1], lang, slow, voice); // prefetch while this plays
         const [ok, why] = await this.playClip(clip, token);
         if (token !== this.token) return;
-        if (ok !== 'ended') { this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, why); return; }
+        if (ok !== 'ended') { this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, why, true); return; }
       }
       if (token === this.token) this.set({ id: null, status: 'idle' });
       return;
@@ -241,19 +267,27 @@ class SpeechPlayer {
     });
   }
 
-  private async fetchCloud(text: string, lang: Lang, slow: boolean, voice?: string): Promise<Clip | null> {
-    const key = `${voice ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
+  private async fetchCloud(text: string, lang: Lang, slow: boolean, voice: VoiceChoice): Promise<Clip | null> {
+    const key = `${voice.eleven ?? ''}|${voice.gemini ?? ''}|${lang}|${slow ? 's' : 'n'}|${text}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, lang, slow, voice }),
+        body: JSON.stringify({ text, lang, slow, voice: voice.eleven, gvoice: voice.gemini }),
       });
       if (!res.ok) this.lastCloudError = String(res.status);
       if (res.status === 501 || res.status === 401) { this.cloudOffUntil = Infinity; return null; }
-      if (res.status === 503 || res.status === 429) { this.cloudOffUntil = Date.now() + 60_000; return null; }
+      if (res.status === 503 || res.status === 429) {
+        // Out of daily allowance: skip for as long as the server says (max 6 h); otherwise 1 minute.
+        const body = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number | null };
+        const secs = body.error === 'tts_quota' && body.retryAfter ? Math.min(body.retryAfter, 6 * 3600) : 60;
+        this.lastCloudError = body.error === 'tts_quota' ? 'quota' : String(res.status);
+        this.cloudOffUntil = Date.now() + secs * 1000;
+        saveCloudOff(this.cloudOffUntil);
+        return null;
+      }
       const type = res.headers.get('content-type') ?? '';
       if (!res.ok || !type.includes('audio')) { this.lastCloudError ||= 'not-audio'; return null; }
       const clip: Clip = { data: await res.arrayBuffer(), type };
@@ -271,7 +305,8 @@ class SpeechPlayer {
     }
   }
 
-  private playDevice(token: number, id: string, text: string, lang: Lang, slow: boolean, cloudWhy = '') {
+  /** `afterWait`: not started directly by the tap (phones may block it). */
+  private playDevice(token: number, id: string, text: string, lang: Lang, slow: boolean, cloudWhy = '', afterWait = false) {
     if (!this.web.supported) { this.set({ id: null, status: 'idle', error: { id, code: 'not-supported', why: cloudWhy } }); return; }
     this.web.speak(text, {
       locale: speechLocale[lang],
@@ -279,7 +314,11 @@ class SpeechPlayer {
       rate: slow ? 0.8 : 0.95,
       onStart: () => { if (token === this.token) this.set({ status: 'playing', engine: 'device' }); },
       onEnd: () => { if (token === this.token) this.set({ id: null, status: 'idle' }); },
-      onError: (code) => { if (token === this.token) this.set({ id: null, status: 'idle', error: { id, code, why: [cloudWhy, `device:${code}`].filter(Boolean).join(' · ') } }); },
+      onError: (code) => {
+        if (token !== this.token) return;
+        const shown = code === 'failed' && afterWait ? 'tap-again' : code;
+        this.set({ id: null, status: 'idle', error: { id, code: shown, why: [cloudWhy, `device:${code}`].filter(Boolean).join(' · ') } });
+      },
     });
   }
 
