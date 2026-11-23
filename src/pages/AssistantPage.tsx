@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Keyboard, Loader2, RotateCcw, Send, Trash2, MessageCircleQuestion } from 'lucide-react';
+import { Keyboard, Loader2, RotateCcw, Send, Square, Trash2, MessageCircleQuestion } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
@@ -29,7 +29,9 @@ function loadChat(): Turn[] {
 export default function AssistantPage() {
   const { m, lang } = useLang();
   const { prefs } = usePreferences();
-  const { speak, stop, hasVoice } = useSpeaker();
+  const { speak, stop, hasVoice, speakingId, status: speakStatus, error: speakError } = useSpeaker();
+  /** Turn whose question was spoken: when its answer finishes playing, listen for the next question. */
+  const voiceTurn = useRef<string | null>(null);
   const [params, setParams] = useSearchParams();
   const [turns, setTurns] = useState<Turn[]>(loadChat);
   const [busy, setBusy] = useState(false);
@@ -43,13 +45,14 @@ export default function AssistantPage() {
 
   useEffect(() => { try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(turns.slice(-20))); } catch { /* ignore */ } }, [turns]);
 
-  const ask = useCallback(async (q: string) => {
+  const ask = useCallback(async (q: string, viaVoice = false) => {
     const question = q.trim();
     if (!question) return;
     if (question.length > 500) { setInputError(m.assistant.errors.tooLong); return; }
     setInputError('');
     stop();
     const id = uid('t');
+    voiceTurn.current = viaVoice ? id : null;
     setTurns((t) => [...t, { id, question }]);
     setBusy(true);
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -68,7 +71,19 @@ export default function AssistantPage() {
     }
   }, [lang, m, prefs.autoRead, speak, stop, turns]);
 
-  const voice = useVoiceInput((heard) => ask(heard));
+  const voice = useVoiceInput((heard) => ask(heard, true));
+
+  // Conversation flow: after reading the answer to a spoken question, listen again.
+  // Phones that need a tap to start the mic simply wait for one (no error shown).
+  const wasSpeaking = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = wasSpeaking.current;
+    wasSpeaking.current = speakingId;
+    if (prev && prev === voiceTurn.current && speakingId === null && speakError?.id !== prev && voice.state === 'idle') {
+      voiceTurn.current = null;
+      voice.start(speechLocale[speakLang as Lang], true);
+    }
+  }, [speakingId, speakError, voice, speakLang]);
 
   // Arrive from the home page with ?listen=1 or ?q=...
   const handledParams = useRef(false);
@@ -215,6 +230,26 @@ export default function AssistantPage() {
               </li>
             ))}
           </ol>
+          {/* Follow-up controls right under the latest answer, so phone users need not scroll up. */}
+          <div className="mt-6 flex flex-col items-center gap-3 rounded-lg border border-line bg-white p-5">
+            {speakingId && speakStatus !== 'idle' && turns.some((t) => t.id === speakingId) && (
+              <Button variant="secondary" size="sm" onClick={stop} aria-live="polite">
+                {speakStatus === 'loading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Square className="size-4 fill-current" aria-hidden />}
+                {speakStatus === 'loading' ? m.common.audioLoading : m.assistant.speaking} · {m.common.stop}
+              </Button>
+            )}
+            <MicButton
+              size="md"
+              state={voice.state}
+              onStart={() => { stop(); voice.start(speechLocale[speakLang as Lang]); }}
+              onStop={voice.stop}
+              label={m.assistant.askAnother}
+              listeningLabel={m.assistant.listening}
+              disabled={busy}
+            />
+            {voice.interim && <p className="max-w-sm text-center text-[1.125rem] italic text-muted">“{voice.interim}”</p>}
+            {voice.state === 'error' && voice.error && <p role="alert" className="max-w-sm text-center font-semibold text-danger">{errorText[voice.error]}</p>}
+          </div>
         </section>
       )}
     </div>

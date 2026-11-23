@@ -101,6 +101,7 @@ const en = {
     tapToSpeak: 'Tap to speak',
     listening: 'Listening… speak now',
     processing: 'Finding the answer…',
+    askAnother: "Ask another question",
     speaking: 'Reading the answer aloud',
     stopListening: 'Tap to stop',
     heard: 'You said',

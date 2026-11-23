@@ -101,6 +101,7 @@ const hinglish: Messages = {
     tapToSpeak: 'Bolne ke liye tap kijiye',
     listening: 'Sun rahe hain… ab boliye',
     processing: 'Jawaab dhoondh rahe hain…',
+    askAnother: "Doosra sawaal poochhiye",
     speaking: 'Jawaab padh kar suna rahe hain',
     stopListening: 'Rokne ke liye tap kijiye',
     heard: 'Aapne kaha',

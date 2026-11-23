@@ -27,7 +27,7 @@ export function useVoiceInput(onFinal: (text: string) => void) {
       onInterim: (t) => { setInterim(t); setState((s) => (s === 'starting' ? 'listening' : s)); },
       onResult: (t) => { setInterim(''); setState('idle'); cb.current(t); },
       onError: (code) => {
-        if (auto && (code === 'permission-denied' || code === 'generic' || code === 'aborted')) { setState('idle'); return; }
+        if (auto && (code === 'permission-denied' || code === 'generic' || code === 'aborted' || code === 'no-speech')) { setState('idle'); return; }
         setError(code); setState('error');
       },
       onEnd: () => setState((s) => (s === 'error' ? s : 'idle')),

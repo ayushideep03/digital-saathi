@@ -101,6 +101,7 @@ const hi: Messages = {
     tapToSpeak: 'बोलने के लिए टैप करें',
     listening: 'सुन रहे हैं… अब बोलिए',
     processing: 'जवाब ढूँढ रहे हैं…',
+    askAnother: "दूसरा सवाल पूछें",
     speaking: 'जवाब पढ़कर सुना रहे हैं',
     stopListening: 'रोकने के लिए टैप करें',
     heard: 'आपने कहा',

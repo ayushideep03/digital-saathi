@@ -99,6 +99,7 @@ const gbm: Messages = {
     tapToSpeak: 'बोलण कु दबावा',
     listening: 'सुणनु छौं… अब बोला',
     processing: 'जवाब खुज्याणु छौं…',
+    askAnother: "हैंकु सवाल पूछा",
     speaking: 'जवाब पढ़ि क सुणाणु छौं',
     stopListening: 'रोकण कु दबावा',
     heard: 'तुमन बोलि',

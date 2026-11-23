@@ -140,14 +140,15 @@ class SpeechPlayer {
   /**
    * Splits text into chunks for the server voice. The first chunk is short
    * (≈ 90 characters, a few seconds of speech) so the voice starts quickly;
-   * the rest are up to ~300 characters and are fetched while it plays.
+   * the rest are up to ~450 characters (fewer requests: free voice plans
+   * allow only a few clips a day) and are fetched while it plays.
    * Long sentences are split at commas or spaces, never mid-word.
    */
   private chunks(text: string): string[] {
     const sentences = (text.match(/[^.!?।۔\n]+[.!?।۔]?/g) ?? [text]).map((x) => x.trim()).filter(Boolean);
     const out: string[] = [];
     let cur = '';
-    const limit = () => (out.length === 0 ? 90 : 300);
+    const limit = () => (out.length === 0 ? 90 : 450);
     const push = (piece: string) => {
       if (cur && (cur + ' ' + piece).length > limit()) { out.push(cur); cur = ''; }
       cur = cur ? `${cur} ${piece}` : piece;

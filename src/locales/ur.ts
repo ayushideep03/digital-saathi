@@ -99,6 +99,7 @@ const ur: Messages = {
     tapToSpeak: 'بولنے کے لیے دبائیں',
     listening: 'سن رہا ہوں… اب بولیں',
     processing: 'جواب ڈھونڈ رہا ہوں…',
+    askAnother: "دوسرا سوال پوچھیں",
     speaking: 'جواب پڑھ کر سنا رہا ہوں',
     stopListening: 'روکنے کے لیے دبائیں',
     heard: 'آپ نے کہا',
