@@ -10,6 +10,8 @@ export interface AssistantAnswer {
   steps: string[];
   safetyNote?: string;
   relatedLessonId?: string;
+  /** Short reply choices for a clarifying question (e.g. Yes / No). */
+  options?: string[];
   /** Set when the AI failed and the guide answered instead. */
   fallback?: boolean;
   /** True when nothing in the guide matched. */

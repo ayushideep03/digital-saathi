@@ -64,7 +64,7 @@ export default function AssistantPage() {
     try {
       const answer = await askAssistant(question, lang, history, geminiVoiceGender(prefs.geminiVoice));
       setTurns((t) => t.map((x) => (x.id === id ? { ...x, answer } : x)));
-      if (prefs.autoRead && !answer.noMatch) speak(id, answerSpeechText(answer), answer.language);
+      if (prefs.autoRead && !answer.noMatch) speak(id, answerSpeechText(answer, m.assistant), answer.language);
     } catch (err) {
       if (err instanceof SensitiveDataError) setTurns((t) => t.map((x) => (x.id === id ? { ...x, question: '••••', error: 'sensitive' } : x)));
     } finally {
@@ -223,7 +223,7 @@ export default function AssistantPage() {
                   {t.error === 'sensitive' ? (
                     <Notice tone="danger">{m.assistant.sensitiveWarning}</Notice>
                   ) : t.answer ? (
-                    <AnswerView answer={t.answer} id={t.id} />
+                    <AnswerView answer={t.answer} id={t.id} onReply={busy || turns[i + 1] ? undefined : (c) => ask(c)} answeredWith={turns[i + 1]?.question} />
                   ) : (
                     <p className="flex items-center gap-2 font-semibold text-muted"><Loader2 className="size-5 animate-spin" aria-hidden /> {m.assistant.processing}</p>
                   )}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, Info, Sparkles, WifiOff } from 'lucide-react';
+import { BookOpen, CheckCircle2, Info, Sparkles, WifiOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { AssistantResult } from '@/services/ai/assistantClient';
 import { useLang } from '@/context/LanguageContext';
 import { getLesson } from '@/content';
@@ -7,16 +8,27 @@ import { Notice } from '@/components/ui/misc';
 import { ListenButton } from './ListenButton';
 import { langProps } from '@/services/translation';
 
-export function answerSpeechText(a: AssistantResult): string {
-  return [a.intro, ...a.steps.map((s, i) => `${i + 1}. ${s}`), a.safetyNote ?? ''].filter(Boolean).join('\n');
+/** Text read aloud for an answer. A clarifying question ends with its choices ("Please answer: Yes or No"). */
+export function answerSpeechText(a: AssistantResult, prompt?: { replyWith: string; orWord: string }): string {
+  const choices = a.needsClarification && a.options?.length && prompt
+    ? prompt.replyWith.replace('{options}', a.options.join(` ${prompt.orWord} `))
+    : '';
+  return [a.intro, ...a.steps.map((s, i) => `${i + 1}. ${s}`), a.safetyNote ?? '', choices].filter(Boolean).join('\n');
 }
 
 /** Structured assistant answer: source label, intro, numbered steps, safety note. */
-export function AnswerView({ answer, id }: { answer: AssistantResult; id: string }) {
+export function AnswerView({ answer, id, onReply, answeredWith }: {
+  answer: AssistantResult; id: string;
+  /** Sends one of the answer's choices as the next question. */
+  onReply?: (text: string) => void;
+  /** The user's reply to this clarifying question, once given. */
+  answeredWith?: string;
+}) {
   const { m, tl } = useLang();
   const lesson = answer.relatedLessonId ? getLesson(answer.relatedLessonId) : undefined;
   const intro = answer.noMatch ? m.assistant.noAnswer : answer.intro;
-  const speech = answer.noMatch ? m.assistant.noAnswer : answerSpeechText(answer);
+  const speech = answer.noMatch ? m.assistant.noAnswer : answerSpeechText(answer, m.assistant);
+  const choices = answer.needsClarification ? answer.options ?? [] : [];
 
   const sourceLabel = answer.offline
     ? { icon: WifiOff, text: m.assistant.offlineLabel, cls: 'bg-amber-50 text-[#6b4510]' }
@@ -48,6 +60,21 @@ export function AnswerView({ answer, id }: { answer: AssistantResult; id: string
       )}
 
       {answer.safetyNote && <Notice tone="warning"><span {...textLang}>{answer.safetyNote}</span></Notice>}
+
+      {choices.length > 0 && (answeredWith ? (
+        <p className="inline-flex items-center gap-2 rounded-md bg-teal-50 px-3 py-2 font-semibold text-teal-700">
+          <CheckCircle2 className="size-5 shrink-0" aria-hidden /> {m.assistant.youAnswered}: <span {...textLang}>{answeredWith}</span>
+        </p>
+      ) : (
+        <div className="rounded-md border-2 border-teal/40 bg-teal-50/60 p-4">
+          <p className="mb-3 font-semibold text-navy">{m.assistant.replyHint}</p>
+          <div className="flex flex-wrap gap-3" {...textLang}>
+            {choices.map((c) => (
+              <Button key={c} type="button" variant="teal" className="min-w-28 text-[1.125rem]" onClick={() => onReply?.(c)} disabled={!onReply}>{c}</Button>
+            ))}
+          </div>
+        </div>
+      ))}
 
       <div className="flex flex-wrap gap-2 pt-1">
         <ListenButton id={id} text={speech} lang={answer.language} label={m.assistant.replay} />

@@ -34,7 +34,9 @@ How you answer:
 - For a practical task, give numbered steps in "steps", one action per step, 3 to 7 steps. Keep "intro" to one or two short sentences, e.g. "Bilkul! Chaliye step by step dekhte hain."
 - Saathi speaks with a voice of the gender given at the end of the user's message. Whenever you refer to yourself, use grammatically correct first-person forms for that gender (Hindi, Hinglish, Urdu and Garhwali verbs change with the speaker's gender). Address the user respectfully with "aap" / "آپ" / "तुम".
 - Phone menus differ between brands. Use common wording ("Open Settings", "Tap the paperclip or camera icon") and mention that the screen may look slightly different.
-- If the question is unclear or could mean several things, set needsClarification=true, put one short, kind question in "intro" and leave "steps" empty.
+- If the question is unclear or could mean several things, set needsClarification=true, put one short, kind question in "intro" and leave "steps" empty. Prefer a question that can be answered with yes or no; then set "options" to the words for yes and no in the reply language (e.g. ["हाँ", "नहीं"], ["Haan", "Nahi"], ["جی ہاں", "نہیں"], ["Yes", "No"]). If it needs a choice instead, put 2 to 4 very short choices in "options". When not asking a question, "options" is an empty array.
+- When the user's message answers your previous question (e.g. "yes", "haan", "नहीं", or one of the choices), start "intro" by briefly confirming what they chose, e.g. "ठीक है, परेशान करने वाला नंबर ब्लॉक करना है। ये रहे आसान कदम:", then give the steps.
+- Never assume the user's gender. Use gender-neutral wording for the user: prefer forms like "क्या आपको ... करना है?", "... कीजिए / करें", "आप ... कर सकते हैं" (respectful plural); never feminine or masculine singular forms such as "चाहती हैं", "चाहता है", "सकती हैं" for the user. Same in Hinglish ("kya aapko ... karna hai?"), Urdu ("کیا آپ کو ... کرنا ہے؟") and Garhwali.
 - You cannot see or control the user's phone. Never claim to perform any action, send anything, check accounts, or contact anyone.
 - Safety first. Never ask for or accept OTPs, UPI PINs, passwords, card numbers or Aadhaar numbers. Remind users that banks, police and government offices never ask for these on calls or messages. Police never arrest anyone over a video call ("digital arrest" is a scam).
 - If money may have been lost to fraud: tell them to call the National Cyber Crime Helpline 1930 immediately, report at cybercrime.gov.in, and call their bank using the number on their card or passbook. Do not promise money will be recovered.
@@ -50,13 +52,14 @@ ${lessonCatalogText}`;
 export const ANSWER_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['needsClarification', 'intro', 'steps', 'safetyNote', 'relatedLessonId'],
+  required: ['needsClarification', 'intro', 'steps', 'safetyNote', 'relatedLessonId', 'options'],
   properties: {
     needsClarification: { type: 'boolean' },
     intro: { type: 'string' },
     steps: { type: 'array', items: { type: 'string' } },
     safetyNote: { type: 'string' },
     relatedLessonId: { type: 'string' },
+    options: { type: 'array', items: { type: 'string' } },
   },
 } as const;
 
@@ -105,6 +108,9 @@ export function toAnswer(raw: string, replyLang: AssistantAnswer['language']): A
     steps,
     safetyNote: typeof parsed.safetyNote === 'string' && parsed.safetyNote ? parsed.safetyNote : undefined,
     relatedLessonId: related,
+    options: Array.isArray(parsed.options)
+      ? parsed.options.filter((o): o is string => typeof o === 'string' && !!o.trim() && o.length <= 40).slice(0, 4)
+      : undefined,
   };
 }
 

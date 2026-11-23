@@ -37,10 +37,24 @@ const PERSONA_NOTE: Record<Persona, string> = {
   male: "Saathi's voice is a man's: when referring to yourself use masculine first-person forms, e.g. Hindi \"मैं बताता हूँ, समझाता हूँ, मदद करूँगा\", Hinglish \"main batata hoon, madad karunga\", Urdu \"میں بتاتا ہوں، مدد کروں گا\", Garhwali \"मि बतौंदु छौं\". Never use feminine forms for yourself.",
 };
 
+/** The user's gender is never known: these forms used for "aap" assume it. */
+export const GENDERED_USER = [
+  /आप\s[^।?!]{0,80}?(चाहती|सकती|करती|रहती|जानती|चाहता|सकता|करता) (हैं|हो|है)/,
+  /\baap\b[^.?!]{0,80}?\b(chahti|sakti|karti|janti|chahta|sakta|karta) (hain|ho|hai)\b/i,
+  /آپ\s[^۔؟!]{0,80}?(چاہتی|سکتی|کرتی|جانتی|چاہتا|سکتا|کرتا) (ہیں|ہو|ہے)/,
+];
+const NEUTRAL_REMINDER = 'IMPORTANT: the user\'s gender is unknown. Do not use feminine or masculine verb forms for the user (no "चाहती हैं" / "chahti hain" / "چاہتی ہیں"). Rephrase neutrally, e.g. "क्या ... करना है?", "kya ... karna hai?", "کیا ... کرنا ہے؟".';
+
 export async function ask(question: string, lang: AssistantAnswer['language'], history: { role: 'user' | 'assistant'; text: string }[], persona: Persona = 'female') {
-  const withPersona = (q: string) => `${q}\n\n(${PERSONA_NOTE[persona]})`;
+  const withPersona = (q: string) => `${q}\n\n(${PERSONA_NOTE[persona]} This is only about how you refer to yourself. The user's gender is unknown: never use gendered verb forms for the user — prefer "क्या ... करना है?", "kya ... karna hai?", "کیا ... کرنا ہے؟".)`;
   const call = (q: string) => (aiProvider() === 'gemini' ? askGemini(withPersona(q), lang, history) : askClaude(withPersona(q), lang, history));
-  const answer = await call(question);
+  let answer = await call(question);
+  // If the user was addressed as a woman or a man, ask once more for neutral wording.
+  const all = (a: AssistantAnswer) => [a.intro, ...a.steps, a.safetyNote ?? ''].join(' ');
+  if (GENDERED_USER.some((re) => re.test(all(answer)))) {
+    const retry = await call(`${question}\n\n${NEUTRAL_REMINDER}`);
+    if (!GENDERED_USER.some((re) => re.test(all(retry)))) answer = retry;
+  }
   // Models occasionally answer Urdu/Hindi in Roman letters; retry once with a firm reminder.
   const script = SCRIPT[lang];
   if (script && !script.re.test(answer.intro + answer.steps.join(' '))) {

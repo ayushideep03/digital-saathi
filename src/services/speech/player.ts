@@ -91,6 +91,8 @@ class SpeechPlayer {
   private source: AudioBufferSourceNode | null = null;
   private audio: HTMLAudioElement | null = null;
   private audioUnlocked = false;
+  /** True while a clip plays through the <audio> fallback. */
+  private mediaActive = false;
   private silent = '';
   private cache = new Map<string, Clip>();
   /**
@@ -113,7 +115,7 @@ class SpeechPlayer {
     // mid-playback cuts off the current speech (a scroll or stray tap stopped it).
     // Once everything is unlocked the listener removes itself.
     const unlock = () => {
-      if (this.state.status !== 'idle') return;
+      if (this.state.status !== 'idle') { this.keepPlaying(); return; }
       this.unlock();
       if (this.audioUnlocked && this.ctx?.state === 'running') {
         window.removeEventListener('pointerdown', unlock, { capture: true });
@@ -122,12 +124,24 @@ class SpeechPlayer {
     };
     window.addEventListener('pointerdown', unlock, { capture: true });
     window.addEventListener('keydown', unlock, { capture: true });
+    // A scroll ends with touchend: use it to resume anything iPhone paused.
+    window.addEventListener('touchend', () => { if (this.state.status !== 'idle') this.keepPlaying(); }, { capture: true, passive: true });
   }
 
   get supported() { return typeof window !== 'undefined' && (!!this.audio || this.web.supported); }
 
   subscribe(cb: (s: PlayerState) => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
   private set(patch: Partial<PlayerState>) { this.state = { ...this.state, ...patch }; this.listeners.forEach((l) => l(this.state)); }
+
+  /**
+   * Called on taps/scrolls during playback: resumes audio that iPhone
+   * suspended, without restarting or interrupting anything.
+   */
+  private keepPlaying() {
+    if (this.state.engine === 'cloud' && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+    if (this.state.engine === 'cloud' && this.audio && this.audio.paused && this.audio.src && !this.audio.ended && this.mediaActive) void this.audio.play().catch(() => {});
+    if (this.state.engine === 'device' && window.speechSynthesis?.paused) window.speechSynthesis.resume();
+  }
 
   /** Must run synchronously inside a tap/click. Cheap; safe to call on every tap. */
   unlock() {
@@ -200,17 +214,18 @@ class SpeechPlayer {
 
     if (Date.now() > this.cloudOffUntil && navigator.onLine) {
       const parts = this.chunks(text);
-      let next = this.fetchCloud(parts[0], lang, slow, voice);
+      // Request every part at once (answers are 1–3 parts), each with one retry,
+      // so the steps are ready in the same voice by the time the intro ends.
+      const clips = parts.map((p) => this.fetchCloudRetry(p, lang, slow, voice));
       for (let i = 0; i < parts.length; i++) {
-        const clip = await next;
+        const clip = await clips[i];
         if (token !== this.token) return;
         if (!clip) {
-          // Server voice unavailable: read the rest with the device voice. This
-          // starts after a wait, so a phone may refuse it; then ask for one more tap.
+          // Natural voice ran out part-way (daily limit): read the rest with the
+          // device voice. This starts after a wait, so a phone may ask for one more tap.
           this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, `cloud:${this.lastCloudError}`, true);
           return;
         }
-        if (i + 1 < parts.length) next = this.fetchCloud(parts[i + 1], lang, slow, voice); // prefetch while this plays
         const [ok, why] = await this.playClip(clip, token);
         if (token !== this.token) return;
         if (ok !== 'ended') { this.playDevice(token, id, parts.slice(i).join(' '), lang, slow, why, true); return; }
@@ -242,6 +257,8 @@ class SpeechPlayer {
             src.connect(ctx.destination);
             src.onended = () => { if (this.source === src) this.source = null; resolve(['ended', '']); };
             this.source = src;
+            // If iPhone suspends audio mid-clip (scroll, notification), resume it.
+            ctx.onstatechange = () => { if (this.source === src && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {}); };
             src.start(0);
             if (token === this.token) this.set({ status: 'playing', engine: 'cloud' });
           });
@@ -257,14 +274,25 @@ class SpeechPlayer {
     if (!audio) return Promise.resolve(['error', `${why}/no-audio`]);
     clip.url ??= URL.createObjectURL(new Blob([clip.data], { type: clip.type }));
     return new Promise((resolve) => {
-      audio.onended = () => resolve(['ended', '']);
-      audio.onerror = () => resolve(['error', `${why}/media-error`]);
+      this.mediaActive = true;
+      const done = (r: [Outcome, string]) => { this.mediaActive = false; resolve(r); };
+      audio.onended = () => done(['ended', '']);
+      audio.onerror = () => done(['error', `${why}/media-error`]);
       audio.src = clip.url!;
       audio.play().then(
         () => { if (token === this.token) this.set({ status: 'playing', engine: 'cloud' }); },
-        (e: unknown) => resolve(['blocked', `${why}/media-${(e as { name?: string })?.name ?? 'blocked'}`]),
+        (e: unknown) => done(['blocked', `${why}/media-${(e as { name?: string })?.name ?? 'blocked'}`]),
       );
     });
+  }
+
+  /** fetchCloud with one retry (another voice model may answer), unless the voice is known to be used up. */
+  private async fetchCloudRetry(text: string, lang: Lang, slow: boolean, voice: VoiceChoice): Promise<Clip | null> {
+    const first = await this.fetchCloud(text, lang, slow, voice);
+    if (first || this.lastCloudError === 'quota' || this.cloudOffUntil === Infinity) return first;
+    await new Promise((r) => setTimeout(r, 800));
+    this.cloudOffUntil = 0; // a single failure should not block the retry
+    return this.fetchCloud(text, lang, slow, voice);
   }
 
   private async fetchCloud(text: string, lang: Lang, slow: boolean, voice: VoiceChoice): Promise<Clip | null> {
@@ -343,6 +371,7 @@ class SpeechPlayer {
   stop() {
     this.token++;
     if (this.source) { try { this.source.onended = null; this.source.stop(); } catch { /* already stopped */ } this.source = null; }
+    this.mediaActive = false;
     if (this.audio) { this.audio.pause(); this.audio.onended = null; this.audio.onerror = null; }
     this.web.stop();
     if (this.state.status !== 'idle') this.set({ id: null, status: 'idle' });

@@ -1,4 +1,4 @@
-import type { RecognitionErrorCode, RecognitionHandlers, SpeakOptions, SpeechRecognizer, SpeechSynth } from './types';
+import type { RecognitionErrorCode, RecognitionHandlers, SpeakErrorCode, SpeakOptions, SpeechRecognizer, SpeechSynth } from './types';
 
 /* Minimal typings for the Web Speech API (not in lib.dom for all browsers). */
 interface SRResultEvent { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }
@@ -115,7 +115,8 @@ function loadVoices(timeoutMs = 1500): Promise<SpeechSynthesisVoice[]> {
  * collected and go silent) and reports an error instead of failing silently.
  */
 export class WebSpeechSynth implements SpeechSynth {
-  private alive: SpeechSynthesisUtterance[] = [];
+  /** Keeps the current utterance referenced (otherwise it can be garbage collected and go silent). */
+  alive: SpeechSynthesisUtterance[] = [];
   private run = 0;
   private unlocked = false;
 
@@ -170,39 +171,78 @@ export class WebSpeechSynth implements SpeechSynth {
       const voice = this.pickVoice(voices, locales);
       if (voices.length && !voice) { o.onError?.('no-voice'); return; }
 
-      // Short sentences: some engines stop after ~15 seconds of continuous speech.
+      // One sentence at a time (some engines stop after ~15 s of continuous
+      // speech), so an interrupted sentence can be resumed exactly where it was.
       const parts = (text.match(/[^.!?।۔\n]+[.!?।۔]?/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
       let started = false;
-      parts.forEach((part, i) => {
-        const u = new SpeechSynthesisUtterance(part);
+      let index = 0;
+      let retries = 0;
+      let lastEvent = Date.now();
+
+      const finish = (err?: SpeakErrorCode) => {
+        if (run !== this.run) return;
+        this.run++;
+        clearInterval(beat);
+        if (err) o.onError?.(err); else o.onEnd?.();
+      };
+      const speakPart = () => {
+        if (run !== this.run) return;
+        if (index >= parts.length) { finish(); return; }
+        const u = new SpeechSynthesisUtterance(parts[index]);
         u.lang = voice?.lang ?? o.locale;
         if (voice) u.voice = voice;
         u.rate = o.rate ?? 0.95;
-        u.onstart = () => { if (!started && run === this.run) { started = true; o.onStart?.(); } };
-        u.onerror = (e) => {
-          if (run !== this.run || e.error === 'interrupted' || e.error === 'canceled') return;
-          this.run++;
-          synth.cancel();
-          o.onError?.('failed');
+        const myIndex = index;
+        u.onstart = () => {
+          lastEvent = Date.now();
+          if (!started && run === this.run) { started = true; o.onStart?.(); }
         };
-        if (i === parts.length - 1) u.onend = () => { if (run === this.run) o.onEnd?.(); };
-        this.alive.push(u);
-      });
-      const speakAll = () => {
-        if (run !== this.run) return;
+        u.onend = () => {
+          if (run !== this.run || myIndex !== index) return;
+          lastEvent = Date.now();
+          index++;
+          retries = 0;
+          speakPart();
+        };
+        u.onerror = (e) => {
+          if (run !== this.run || myIndex !== index) return;
+          // iPhone can interrupt speech when the page is scrolled or touched;
+          // say the same sentence again instead of stopping.
+          if ((e.error === 'interrupted' || e.error === 'canceled') && retries < 3) {
+            retries++;
+            setTimeout(speakPart, 250);
+            return;
+          }
+          synth.cancel();
+          finish('failed');
+        };
+        this.alive = [u];
         synth.resume();
-        this.alive.forEach((u) => synth.speak(u));
-        // If nothing starts within 5 seconds, the engine is silent: report it.
-        setTimeout(() => {
-          if (run !== this.run || started) return;
-          if (synth.speaking) { started = true; o.onStart?.(); return; } // some phones skip onstart
-          this.run++;
-          o.onError?.('failed');
-        }, 5000);
+        synth.speak(u);
       };
+
+      // Watchdog: resume a paused engine; repeat a sentence that silently died;
+      // report failure if nothing ever starts.
+      const beat = setInterval(() => {
+        if (run !== this.run) { clearInterval(beat); return; }
+        if (synth.paused) { synth.resume(); return; }
+        const idle = !synth.speaking && !synth.pending;
+        if (!started && Date.now() - lastEvent > 5000) {
+          if (synth.speaking) { started = true; o.onStart?.(); return; } // some phones skip onstart
+          finish('failed');
+          return;
+        }
+        if (started && idle && Date.now() - lastEvent > 1500) {
+          if (retries >= 3) { finish('failed'); return; }
+          retries++;
+          lastEvent = Date.now();
+          speakPart();
+        }
+      }, 1000);
+
       // Chrome needs a moment after cancelling speech in progress. Otherwise speak
       // at once — on iPhone that keeps it inside the tap, which it requires.
-      if (wasBusy) setTimeout(speakAll, 80); else speakAll();
+      if (wasBusy) setTimeout(speakPart, 80); else speakPart();
     };
 
     const now = synth.getVoices();
