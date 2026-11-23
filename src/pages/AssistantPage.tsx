@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Keyboard, Loader2, RotateCcw, Send, Square, Trash2, MessageCircleQuestion } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
@@ -37,6 +37,7 @@ export default function AssistantPage() {
   const [turns, setTurns] = useState<Turn[]>(loadChat);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  const [followUp, setFollowUp] = useState('');
   const [inputError, setInputError] = useState('');
   // Hinglish and Garhwali speakers use the Hindi recogniser (no Garhwali engine exists;
   // Hindi understands mixed speech best).
@@ -96,6 +97,17 @@ export default function AssistantPage() {
     else if (params.get('listen') === '1') { voice.start(speechLocale[speakLang as Lang], true); setParams({}, { replace: true }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Suggested next questions from the latest answer (not after a clarifying question).
+  const lastAnswer = turns[turns.length - 1]?.answer;
+  const lastFollowUps = lastAnswer && !lastAnswer.needsClarification ? lastAnswer.followUps ?? [] : [];
+
+  const onFollowUp = (e: FormEvent | KeyboardEvent) => {
+    e.preventDefault();
+    if (!followUp.trim()) return;
+    ask(followUp);
+    setFollowUp('');
+  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -231,26 +243,61 @@ export default function AssistantPage() {
               </li>
             ))}
           </ol>
-          {/* Follow-up controls right under the latest answer, so phone users need not scroll up. */}
-          <div className="mt-6 flex flex-col items-center gap-3 rounded-lg border border-line bg-white p-5">
+          {/* Follow-up: continue the same conversation right under the latest answer. */}
+          <section aria-labelledby="followup-title" className="mt-6 rounded-lg border-2 border-teal/30 bg-white p-4 sm:p-5">
+            <h3 id="followup-title" className="text-[1.125rem] font-bold text-navy">{m.assistant.followUpTitle}</h3>
             {speakingId && speakStatus !== 'idle' && turns.some((t) => t.id === speakingId) && (
-              <Button variant="secondary" size="sm" onClick={stop} aria-live="polite">
+              <Button variant="secondary" size="sm" className="mt-3" onClick={stop} aria-live="polite">
                 {speakStatus === 'loading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Square className="size-4 fill-current" aria-hidden />}
                 {speakStatus === 'loading' ? m.common.audioLoading : m.assistant.speaking} · {m.common.stop}
               </Button>
             )}
-            <MicButton
-              size="md"
-              state={voice.state}
-              onStart={() => { stop(); voice.start(speechLocale[speakLang as Lang]); }}
-              onStop={voice.stop}
-              label={m.assistant.askAnother}
-              listeningLabel={m.assistant.listening}
-              disabled={busy}
-            />
-            {voice.interim && <p className="max-w-sm text-center text-[1.125rem] italic text-muted">“{voice.interim}”</p>}
-            {voice.state === 'error' && voice.error && <p role="alert" className="max-w-sm text-center font-semibold text-danger">{errorText[voice.error]}</p>}
-          </div>
+            {!busy && lastFollowUps.length > 0 && (
+              <div className="mt-3">
+                <p className="text-[0.9375rem] font-semibold text-muted">{m.assistant.suggestedQs}</p>
+                <ul className="mt-2 flex flex-wrap gap-2" {...langProps(lastAnswer?.language ?? lang)}>
+                  {lastFollowUps.map((fq) => (
+                    <li key={fq}>
+                      <button type="button" onClick={() => ask(fq)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal/40 bg-teal-50 px-4 py-2 text-start font-semibold text-navy hover:border-teal">
+                        <MessageCircleQuestion className="size-4 shrink-0 text-teal" aria-hidden /> {fq}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <form onSubmit={onFollowUp} className="mt-4 flex items-start gap-3" noValidate>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="followup-input" className="sr-only">{m.assistant.followUpPlaceholder}</label>
+                <textarea
+                  id="followup-input"
+                  rows={1}
+                  maxLength={600}
+                  value={followUp}
+                  onChange={(e) => setFollowUp(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) onFollowUp(e); } }}
+                  placeholder={m.assistant.followUpPlaceholder}
+                  className={cn(inputClass, 'min-h-12 resize-none')}
+                />
+              </div>
+              <Button type="submit" variant="primary" className="min-h-12 shrink-0" disabled={busy || !followUp.trim()} aria-label={m.assistant.send}>
+                <Send className="size-5 rtl:-scale-x-100" aria-hidden /> <span className="hidden sm:inline">{m.assistant.send}</span>
+              </Button>
+            </form>
+            <div className="mt-4 flex flex-col items-center gap-2 border-t border-line pt-4">
+              <MicButton
+                size="md"
+                state={voice.state}
+                onStart={() => { stop(); voice.start(speechLocale[speakLang as Lang]); }}
+                onStop={voice.stop}
+                label={m.assistant.askAnother}
+                listeningLabel={m.assistant.listening}
+                disabled={busy}
+              />
+              {voice.interim && <p className="max-w-sm text-center text-[1.125rem] italic text-muted">“{voice.interim}”</p>}
+              {voice.state === 'error' && voice.error && <p role="alert" className="max-w-sm text-center font-semibold text-danger">{errorText[voice.error]}</p>}
+            </div>
+          </section>
         </section>
       )}
     </div>

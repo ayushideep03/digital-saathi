@@ -1,5 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Circle, CircleDot, Clock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, CircleDot, Clock, Play, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { lessonState } from '@/services/learning/activity';
 import { useLang } from '@/context/LanguageContext';
 import { useProgress } from '@/hooks/useProgress';
 import { MODULE_ORDER, lessonsByModule } from '@/content';
@@ -27,27 +29,32 @@ export default function ModulePage() {
 
       <ol className="relative space-y-3 before:absolute before:bottom-6 before:start-[1.4rem] before:top-6 before:w-0.5 before:bg-line sm:before:start-[1.65rem]">
         {lessons.map((l, i) => {
-          const p = byLesson.get(l.id);
-          const status = p?.completionStatus === 'completed' ? 'completed' : p ? 'inProgress' : 'notStarted';
+          const status = lessonState(byLesson.get(l.id));
           const StatusIcon = status === 'completed' ? CheckCircle2 : status === 'inProgress' ? CircleDot : Circle;
+          const cta = status === 'completed' ? m.learn.readAgain : status === 'inProgress' ? m.learn.continueLesson : m.learn.startLesson;
           return (
             <li key={l.id} className="relative">
-              <Link to={`/lesson/${l.id}`} className="group flex items-start gap-4 rounded-lg border border-line bg-white p-4 hover:border-navy/40 sm:p-5">
+              <div className="flex items-start gap-4 rounded-lg border border-line bg-white p-4 sm:p-5">
                 <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-white sm:size-8">
                   <StatusIcon className={status === 'completed' ? 'size-7 text-success' : status === 'inProgress' ? 'size-7 text-teal' : 'size-7 text-sand-300'} aria-hidden />
                 </span>
-                <span className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
                   <span className="text-[0.875rem] font-bold text-muted">{i + 1}.</span>
-                  <span className="block text-[1.125rem] font-bold text-navy group-hover:underline">{tl(l.title)}</span>
-                  <span className="mt-1 block text-base text-muted">{tl(l.intro)}</span>
-                  <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <h2 className="text-[1.125rem] font-bold text-navy">{tl(l.title)}</h2>
+                  <p className="mt-1 text-base text-muted">{tl(l.intro)}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-2">
                     <Badge tone={l.difficulty === 'beginner' ? 'teal' : 'info'}>{m.common[l.difficulty]}</Badge>
                     <Badge><Clock className="size-4" aria-hidden /> {f(m.common.minutes, { n: l.durationMin })}</Badge>
                     <Badge tone={status === 'completed' ? 'success' : 'neutral'}>{m.lesson.status[status]}</Badge>
-                  </span>
-                </span>
+                  </p>
+                  <Button asChild size="sm" variant={status === 'completed' ? 'secondary' : 'teal'} className="mt-3">
+                    <Link to={`/lesson/${l.id}`} aria-label={`${cta}: ${tl(l.title)}`}>
+                      {status === 'completed' ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4 fill-current rtl:-scale-x-100" aria-hidden />} {cta}
+                    </Link>
+                  </Button>
+                </div>
                 <IconTile name={l.illustration} className="hidden sm:inline-flex" />
-              </Link>
+              </div>
             </li>
           );
         })}

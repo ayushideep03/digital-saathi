@@ -56,3 +56,12 @@ export function activity(progress: LessonProgress[]): Activity {
     exercisesTotal: practiceSims.length,
   };
 }
+
+export type LessonState = 'completed' | 'inProgress' | 'notStarted';
+
+/** A lesson's real state: practising its exercise alone does not start it. */
+export function lessonState(p: LessonProgress | undefined): LessonState {
+  if (!p) return 'notStarted';
+  if (p.completionStatus === 'completed') return 'completed';
+  return lastOpened(p) ? 'inProgress' : 'notStarted';
+}

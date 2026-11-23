@@ -12,6 +12,8 @@ export interface AssistantAnswer {
   relatedLessonId?: string;
   /** Short reply choices for a clarifying question (e.g. Yes / No). */
   options?: string[];
+  /** Suggested next questions on the same topic. */
+  followUps?: string[];
   /** Set when the AI failed and the guide answered instead. */
   fallback?: boolean;
   /** True when nothing in the guide matched. */
