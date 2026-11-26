@@ -97,7 +97,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'Digital Saathi',
           short_name: 'Saathi',
-          description: 'Tap. Speak. Learn. Stay Safe. Digital literacy and cyber-safety guide.',
+          description: 'Tap. Speak. Learn. Stay Safe. A simple guide for anyone who finds mobile phones difficult, especially senior citizens.',
           lang: 'en-IN',
           theme_color: '#17324D',
           background_color: '#FAF8F3',

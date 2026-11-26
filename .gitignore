@@ -33,3 +33,6 @@ dist-ssr
 # local tooling
 .claude/
 !.env.example
+
+# Course submission files (not part of the app)
+submission/

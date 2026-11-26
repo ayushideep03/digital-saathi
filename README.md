@@ -2,7 +2,7 @@
 
 **Tap. Speak. Learn. Stay Safe.**
 
-Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety web app for senior citizens and first-time smartphone users in Roorkee, Uttarakhand. It works in **English, हिन्दी, Hinglish, اردو (Urdu) and गढ़वाली (Garhwali)**, explains things step by step, reads answers aloud, helps people spot scams, and connects learners with student volunteers.
+Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety web app for people of every age who struggle to use a mobile phone and depend on others for everyday digital tasks — designed especially for senior citizens in Roorkee, Uttarakhand. It works in **English, हिन्दी, Hinglish, اردو (Urdu) and गढ़वाली (Garhwali)**, explains things step by step, reads answers aloud, helps people spot scams, and connects learners with student volunteers.
 
 > The whole site is password-protected (default password **2029**; see [Password protection](#password-protection)).
 
