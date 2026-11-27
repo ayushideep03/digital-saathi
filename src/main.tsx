@@ -7,11 +7,8 @@ import { PreferencesProvider } from '@/context/PreferencesContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageGate } from '@/components/layout/LanguageWelcome';
 import '@/styles/index.css';
-import { enforcePasswordOnReturn, reloadWhenLocked } from '@/lib/relock';
 
 registerSW({ immediate: true });
-enforcePasswordOnReturn();
-reloadWhenLocked();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

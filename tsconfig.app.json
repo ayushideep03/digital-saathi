@@ -36,7 +36,6 @@
   "include": [
     "src",
     "api",
-    "server",
-    "middleware.ts"
+    "server"
   ]
 }

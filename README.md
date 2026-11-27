@@ -4,8 +4,6 @@
 
 Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety web app for people of every age who struggle to use a mobile phone and depend on others for everyday digital tasks — designed especially for senior citizens in Roorkee, Uttarakhand. It works in **English, हिन्दी, Hinglish, اردو (Urdu) and गढ़वाली (Garhwali)**, explains things step by step, reads answers aloud, helps people spot scams, and connects learners with student volunteers.
 
-> The whole site is password-protected (default password **2029**; see [Password protection](#password-protection)).
-
 ---
 
 ## Features
@@ -33,7 +31,7 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 ## Tech stack
 
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS 4, shadcn-style components (Radix primitives + CVA), Lucide icons, React Router 7
-- **Backend:** Vercel serverless functions (`/api`) + Vercel Routing Middleware (password gate)
+- **Backend:** Vercel serverless functions (`/api`)
 - **AI:** Google Gemini (`gemini-3.5-flash-lite`, ~2 s answers) via `@google/genai`, with retries and a backup model; Anthropic Claude (`claude-opus-5-5`) supported as an alternative. Server-side only, structured JSON output, validated before use
 - **Voice:** ElevenLabs → Gemini text-to-speech → the phone's own voice, chosen automatically
 - **Data/auth:** Firebase Authentication + Cloud Firestore with role-based security rules (optional; demo mode uses on-device storage)
@@ -44,9 +42,8 @@ Digital Saathi is a multilingual, voice-first digital-literacy and cyber-safety 
 ### Project structure
 
 ```
-api/                    Serverless functions: assistant, explain-message, health, unlock
-middleware.ts           Password gate for every page, asset and API route
-server/                 Server-only code: Claude client, rate limiting, validation, site gate
+api/                    Serverless functions: assistant, explain-message, health
+server/                 Server-only code: Claude client, rate limiting, validation
 firestore.rules         Role-based Firestore security rules
 src/
   components/           layout, ui, voice, learning, volunteer, illustrations
@@ -75,7 +72,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:5173 and enter the password **2029**. With an empty `.env.local` the app runs fully in demo mode. The dev server runs the real `/api` functions and the same password gate as production.
+Open http://localhost:5173. With an empty `.env.local` the app runs fully in demo mode. The dev server runs the real `/api` functions.
 
 Other commands:
 
@@ -91,7 +88,7 @@ npm run build
 npm run preview
 ```
 
-(`npm run preview` serves the production build for checking the PWA/offline behaviour; it does not run the API or the password gate.)
+(`npm run preview` serves the production build for checking the PWA/offline behaviour; it does not run the API.)
 
 ---
 
@@ -102,22 +99,9 @@ npm run preview
 | `GEMINI_API_KEY` | Server | Recommended | Gemini for the assistant, message explanations, learning paths and natural voice. |
 | `ELEVENLABS_API_KEY` | Server | No | ElevenLabs natural voice (tried before Gemini voice). Free plans have a small monthly character quota; when it runs out the app switches voices automatically. |
 | `ANTHROPIC_API_KEY` | Server | No | Claude as an alternative AI when no Gemini key is set. Without any AI key the app answers from the human-written built-in guide and labels answers “Simulated… (AI is not connected)”. |
-| `SITE_PASSWORD` | Server | No | Site password. Defaults to `2029` when unset. |
-| `SITE_GATE_SECRET` | Server | Recommended | Long random string used to salt the unlock cookie. |
 | `VITE_FIREBASE_*` (6 values) | Client | No | Enables Firebase Auth + Firestore. Without them the app uses demo data. |
 
-The Anthropic key and site password are only read on the server and are never included in the browser bundle.
-
----
-
-## Password protection
-
-Every request — pages, JS/CSS assets, and API routes — goes through `middleware.ts` (Vercel Routing Middleware). **The password is asked on every page load and every refresh.** Entering it gives a one-time ticket for the next page load plus a session cookie for that open page's scripts and API calls. API calls without it get `{"error":"locked"}`.
-
-- The password is checked server-side by `/api/unlock` with a constant-time comparison, rate-limited to 10 attempts per 10 minutes per IP.
-- On success it sets `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies and redirects only to local paths. Because every page load needs the password, the app cannot be *opened* offline; once open, lessons and safety guides keep working if the connection drops.
-- **To change the password:** set `SITE_PASSWORD` in Vercel → Project → Settings → Environment Variables and redeploy. Changing it signs everyone out.
-- **To remove protection later:** delete `middleware.ts` (and optionally `api/unlock.ts`).
+The Anthropic key is only read on the server and are never included in the browser bundle.
 
 ---
 
@@ -126,11 +110,9 @@ Every request — pages, JS/CSS assets, and API routes — goes through `middlew
 1. Push this folder to a GitHub repository.
 2. In Vercel, **Add New → Project**, import the repo. The framework is detected as Vite; `vercel.json` sets the build command, output folder, SPA rewrites and security headers.
 3. Add environment variables (Settings → Environment Variables):
-   - `SITE_PASSWORD` = `2029` (or leave unset to use the default)
-   - `SITE_GATE_SECRET` = a long random string
    - `ANTHROPIC_API_KEY` (optional, for the AI assistant)
    - `VITE_FIREBASE_*` (optional, for a real database)
-4. Deploy, then open the URL and enter the password.
+4. Deploy, then open the URL.
 
 Or with the CLI:
 
@@ -141,8 +123,6 @@ npx vercel
 ```bash
 npx vercel --prod
 ```
-
-Vercel also offers its own *Password Protection* for deployments on paid plans; the built-in gate here works on every plan.
 
 ---
 
@@ -180,20 +160,18 @@ Key rules: learners read/write only their own data and can never mark their own 
 ## Report
 
 ### 1. Features implemented
-Everything in the feature table above: voice + text assistant with structured answers, three-language interface and content, 35 lessons across 6 modules, message checker, 10 scam explainers, 6-scenario simulator, emergency help, volunteer requests/workshops/feedback, volunteer desk with assessments, independence tracker, admin dashboard with filters and anonymised export, settings and accessibility controls, demo mode, Firestore integration with security rules, PWA/offline support, and the password gate.
+Everything in the feature table above: voice + text assistant with structured answers, three-language interface and content, 35 lessons across 6 modules, message checker, 10 scam explainers, 6-scenario simulator, emergency help, volunteer requests/workshops/feedback, volunteer desk with assessments, independence tracker, admin dashboard with filters and anonymised export, settings and accessibility controls, demo mode, Firestore integration with security rules, and PWA/offline support.
 
 ### 2. Tested successfully
 - **Automated:** 10 Vitest tests for the scam rules (English, Hindi, Hinglish), link analysis, language detection, secret detection and redaction. TypeScript build and production build pass.
 - **In the browser (desktop and a 375×812 mobile viewport):** home page; English, Hindi and Hinglish rendering; assistant text questions with Hinglish detection, read-aloud and lesson linking; OTP/PIN blocking; the blocked-microphone message; lesson pages; message checker in Hindi; scam simulator; help form validation, consent rule and submission; volunteer flow (contact hidden until assigned, take request, record assessment); the assessment showing on the learner’s tracker; admin dashboard and CSV export (checked to contain no names or numbers).
 - **API:** input validation, invalid JSON, secret blocking, rule-based analysis without AI, rate limiting (429 after 20 requests/minute).
 - **Offline (headless Chrome, production build):** service worker active, 45 files precached; with the network off, lessons, the emergency page and scam guides load, and the offline banner shows.
-- **Password gate:** pages, source files and APIs are locked; a wrong password is rejected; forged cookies are rejected; redirects to other sites are blocked; the correct password unlocks.
 
 ### 3. Not yet tested
 - **Live voice recognition:** the test browser blocks the microphone, so actual speech-to-text was not exercised. Only the permission-denied path was checked. Please test in Chrome or Edge on Android and desktop. iPhone Safari support for speech recognition is limited, and typing always works.
 - **Claude responses:** no API key was configured, so the AI answers and explanations were not called live. The fallback to the built-in guide was tested.
 - **Firestore mode and security rules:** these are written and type-checked, but were not run against a Firebase project or the rules emulator.
-- **Password gate on Vercel:** tested only through the dev server, which runs the same code. It has not been deployed to Vercel yet.
 - **Real iPhone and Android devices:** layouts were checked only in a mobile-sized browser viewport.
 
 ### 4. Features using demo data
@@ -214,7 +192,7 @@ See [Local setup](#local-setup), [Deploying to Vercel](#deploying-to-vercel) and
 - The in-memory rate limiter is per serverless instance. For strict limits, use a shared store such as Upstash Redis or Vercel KV.
 - Admin statistics are computed in the browser from Firestore reads, which is fine for a community-scale programme. At larger scale, move this to a scheduled function.
 - The message checker uses rules and can miss new scam wording or flag genuine messages. The interface says this clearly and never declares a message safe.
-- The site cannot be opened while offline, because it asks for the password on every load.
+- The site cannot be opened while offline, because the page itself is not cached; once open, lessons and safety guides keep working if the connection drops.
 - ElevenLabs free quota is small (10,000 characters a month); after that the Gemini voice is used. Gemini's free tier also has rate limits; the app retries, then uses a backup model, then the built-in guide or rules.
 - Urdu and Garhwali translations were written with AI assistance and have not been reviewed by native speakers. Garhwali has no standard spelling and varies between areas, so some words may differ from local usage.
 - Garhwali voice input and read-aloud use Hindi speech engines. Urdu voice works only if the device has an Urdu voice installed; otherwise the app says answers will be text only.

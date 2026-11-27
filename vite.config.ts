@@ -14,31 +14,6 @@ function devApi(): Plugin {
   return {
     name: 'digital-saathi-dev-api',
     configureServer(server) {
-      // Same password gate as production (middleware.ts), so it can be tested locally.
-      server.middlewares.use(async (req, res, next) => {
-        try {
-          const { gate } = await server.ssrLoadModule('/server/siteGate.ts');
-          const decision: { block?: Response; setCookie?: string } = await gate(new Request(`http://localhost${req.url}`, {
-            method: req.method === 'GET' || req.method === 'HEAD' ? req.method : 'POST',
-            headers: req.headers as Record<string, string>,
-          }));
-          // Vite's own dev assets (/@vite, /src, /node_modules) also need the unlock cookie.
-          const blocked = decision.block;
-          if (!blocked) {
-            if (decision.setCookie) res.setHeader('set-cookie', decision.setCookie);
-            res.setHeader('cache-control', 'no-store');
-            return next();
-          }
-          res.statusCode = blocked.status;
-          blocked.headers.forEach((v, k) => res.setHeader(k, v));
-          res.end(Buffer.from(await blocked.arrayBuffer()));
-        } catch (err) {
-          // Fail closed: never serve the app if the gate itself errors.
-          server.config.logger.error(String(err));
-          res.statusCode = 500;
-          res.end('Gate error');
-        }
-      });
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/')) return next();
         const name = req.url.slice(5).split('?')[0].replace(/[^a-z0-9-]/gi, '');
